@@ -1,0 +1,1 @@
+import{u as s}from"./index-B-4Pqq0b.js";import{p,l as t}from"./comprendre-BdczGF-T.js";function n(){const{d:e,moi:r}=s();return(o,i)=>e&&r&&p(o,r.role,e.entreprise.secteur)?t(o,i):void 0}export{n as u};
