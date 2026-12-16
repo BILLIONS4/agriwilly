@@ -4,12 +4,13 @@ import { createPortal } from "react-dom";
 import type { Couleur } from "@/lib/calc";
 
 // Logo Yapithe & Partners selon la charte : « yapithe » manuscrit bleu, « & PARTNERS » vert, « PERFORMANCE SOLUTIONS » bleu
+// (utilisé uniquement dans le pied de page, avec les informations du cabinet)
 export function LogoYapithe({ blanc = false, taille = 1 }: { blanc?: boolean; taille?: number }) {
   const bleu = blanc ? "#ffffff" : "#0e4778", vert = blanc ? "#9fe0b0" : "#40ad5b";
   return (
-    <span className="logo-yapithe" style={{ fontSize: `${taille}rem` }}>
-      <span className="ly-l1"><span className="ly-y" style={{ color: bleu }}>yapithe</span><span className="ly-p" style={{ color: vert }}>&amp; PARTNERS</span></span>
-      <span className="ly-ps" style={{ color: bleu }}>PERFORMANCE SOLUTIONS</span>
+    <span className={`logo-yapithe ${blanc ? "logo-blanc" : ""}`} style={{ fontSize: `${taille}rem` }} role="img" aria-label="Yapithe & Partners, Performance Solutions">
+      <span className="ly-l1" aria-hidden="true"><span className="ly-y" style={{ color: bleu }}>yapithe</span><span className="ly-p" style={{ color: vert }}>&amp; PARTNERS</span></span>
+      <span className="ly-ps" style={{ color: bleu }} aria-hidden="true">PERFORMANCE SOLUTIONS</span>
     </span>
   );
 }
@@ -17,8 +18,6 @@ export function LogoYapithe({ blanc = false, taille = 1 }: { blanc?: boolean; ta
 export function Brand({ clair = false }: { large?: boolean; clair?: boolean }) {
   return (
     <div className="flex items-center gap-3">
-      <LogoYapithe blanc={clair} taille={0.62} />
-      <span className={`h-9 w-px ${clair ? "bg-white/30" : "bg-border"}`} />
       <div>
         <span className={`block font-display text-[15px] font-semibold leading-tight ${clair ? "text-[var(--intro-paper)]" : ""}`}>Project<span className="text-primary">.</span></span>
         <p className={`text-[10px] font-medium uppercase leading-tight ${clair ? "text-[var(--intro-paper)] opacity-80" : "text-muted-foreground"}`}>Performance Manager</p>
@@ -50,15 +49,20 @@ export function Panel({ titre, action, children, className = "" }: { titre?: Rea
   );
 }
 
-export function Metric({ label, valeur, sous, icone: Icone, ton = "primary", ligne = "" }: { label: string; valeur: ReactNode; sous?: ReactNode; icone: React.ComponentType<{ size?: number }>; ton?: "primary" | "success" | "accent" | "chart-4"; ligne?: string }) {
-  return (
-    <div className={`metric-card metric-${ton}`}>
+/** Indicateur ; avec href, toute la carte ouvre la page « Comprendre ce chiffre » */
+export function Metric({ label, valeur, sous, icone: Icone, ton = "primary", ligne = "", href }: { label: string; valeur: ReactNode; sous?: ReactNode; icone: React.ComponentType<{ size?: number }>; ton?: "primary" | "success" | "accent" | "chart-4"; ligne?: string; href?: string }) {
+  const corps = (
+    <>
       <div className="mb-4 flex items-center justify-between gap-3"><p className="eyebrow">{label}</p><Icone size={20} /></div>
       <p className="kpi-value tabular">{valeur}</p>
       {sous && <p className="kpi-sub">{sous}</p>}
+      {href && <span className="metric-comprendre no-print">Comprendre ce chiffre<span aria-hidden="true">→</span></span>}
       <span className={`metric-line ${ligne}`} />
-    </div>
+    </>
   );
+  return href
+    ? <a href={href} className={`metric-card metric-${ton}`} title={`Comprendre : ${label}`}>{corps}</a>
+    : <div className={`metric-card metric-${ton}`}>{corps}</div>;
 }
 
 export function Dialog({ ouvert, fermer, titre, sousTitre, icone: Icone, children, pied, large = false }: { ouvert: boolean; fermer: () => void; titre: string; sousTitre?: string; icone?: React.ComponentType<{ size?: number }>; children: ReactNode; pied?: ReactNode; large?: boolean }) {

@@ -1,3 +1,4 @@
+import { useKpi } from "@/lib/useKpi";
 // Trésorerie du jour : chaque soir, ce qui est entré, ce qui est sorti, ce qui reste en caisse et en banque,
 // et ce qui doit sortir dans les sept jours, pour ne jamais être surpris par une rupture de liquidités.
 import { useMemo, useState } from "react";
@@ -28,6 +29,7 @@ export function Tresorerie() {
 }
 
 function PlanSixMois() {
+  const H = useKpi();
   const { d } = useStore();
   const auj = aujourdhui();
   const plan = useMemo(() => (d ? planTresorerie(d, auj, 6) : null), [d, auj]);
@@ -39,10 +41,10 @@ function PlanSixMois() {
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="En caisse et en banque aujourd'hui" icone={Wallet} valeur={fcfa(plan.debut)} sous="Point de départ du plan" />
-        <Metric label="À encaisser sur 6 mois" icone={ArrowDownLeft} ton="success" ligne="line-1" valeur={fcfa(totEnc)} sous="Ventes, livraisons, récoltes attendues" />
-        <Metric label="À payer sur 6 mois" icone={ArrowUpRight} ton="accent" ligne="line-2" valeur={fcfa(totDec)} sous="Paies, fournisseurs, campagnes, frais" />
-        <Metric label="Point le plus bas" icone={CalendarClock} ton="chart-4" ligne="line-3" valeur={<span className={plan.pointBas.solde < 0 ? "text-destructive" : ""}>{fcfa(plan.pointBas.solde)}</span>} sous={plan.besoin > 0 ? <span className="font-semibold text-destructive">Fin {ml(plan.pointBas.mois)} : besoin de financement de {fcfa(plan.besoin)}</span> : `Fin ${ml(plan.pointBas.mois)} : pas de besoin de financement`} />
+        <Metric href={H("caisse")} label="En caisse et en banque aujourd'hui" icone={Wallet} valeur={fcfa(plan.debut)} sous="Point de départ du plan" />
+        <Metric href={H("caisse")} label="À encaisser sur 6 mois" icone={ArrowDownLeft} ton="success" ligne="line-1" valeur={fcfa(totEnc)} sous="Ventes, livraisons, récoltes attendues" />
+        <Metric href={H("caisse")} label="À payer sur 6 mois" icone={ArrowUpRight} ton="accent" ligne="line-2" valeur={fcfa(totDec)} sous="Paies, fournisseurs, campagnes, frais" />
+        <Metric href={H("caisse")} label="Point le plus bas" icone={CalendarClock} ton="chart-4" ligne="line-3" valeur={<span className={plan.pointBas.solde < 0 ? "text-destructive" : ""}>{fcfa(plan.pointBas.solde)}</span>} sous={plan.besoin > 0 ? <span className="font-semibold text-destructive">Fin {ml(plan.pointBas.mois)} : besoin de financement de {fcfa(plan.besoin)}</span> : `Fin ${ml(plan.pointBas.mois)} : pas de besoin de financement`} />
       </div>
       <Panel titre="Solde prévu en fin de mois"><div className="p-5"><TresoCourbe lignes={plan.mois.map((m, i) => ({ mois: m, cumul: plan.soldes[i] }))} libelle={ml} /></div></Panel>
       <Panel titre="Plan de trésorerie mois par mois">
@@ -60,6 +62,7 @@ function PlanSixMois() {
 }
 
 function PointDuSoir() {
+  const H = useKpi();
   const { d, moi, majEntreprise, lectureSeule } = useStore();
   const toast = useToast();
   const [date, setDate] = useState(aujourdhui());
@@ -110,10 +113,10 @@ function PointDuSoir() {
         </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Entré ce jour" icone={ArrowDownLeft} ton="success" ligne="line-1" valeur={fcfa(totE)} sous={`${entrees.length} encaissement${entrees.length > 1 ? "s" : ""}`} />
-        <Metric label="Sorti ce jour" icone={ArrowUpRight} valeur={fcfa(totS)} sous={`${sorties.length} paiement${sorties.length > 1 ? "s" : ""}, avances comprises`} />
-        <Metric label="En caisse et en banque ce soir" icone={Wallet} ton="accent" ligne="line-2" valeur={solde === null ? "—" : <span className={solde < 0 ? "text-destructive" : ""}>{fcfa(solde)}</span>} sous={ini ? `Depuis le solde du ${dateFr(ini.date)} : ${fcfa(ini.montant)}` : "Saisissez le solde de départ"} />
-        <Metric label="À payer sous 7 jours" icone={CalendarClock} ton="chart-4" ligne="line-3" valeur={fcfa(ap.total)} sous={reste === null ? `Paie ${fcfa(ap.paie)} · fournisseurs ${fcfa(ap.fournisseurs)}` : <span className={reste < 0 ? "font-semibold text-destructive" : ""}>{reste < 0 ? `Manque ${fcfa(-reste)} : rupture à prévoir` : `Il restera ${fcfa(reste)}`}</span>} />
+        <Metric href={H("caisse")} label="Entré ce jour" icone={ArrowDownLeft} ton="success" ligne="line-1" valeur={fcfa(totE)} sous={`${entrees.length} encaissement${entrees.length > 1 ? "s" : ""}`} />
+        <Metric href={H("caisse")} label="Sorti ce jour" icone={ArrowUpRight} valeur={fcfa(totS)} sous={`${sorties.length} paiement${sorties.length > 1 ? "s" : ""}, avances comprises`} />
+        <Metric href={H("caisse")} label="En caisse et en banque ce soir" icone={Wallet} ton="accent" ligne="line-2" valeur={solde === null ? "—" : <span className={solde < 0 ? "text-destructive" : ""}>{fcfa(solde)}</span>} sous={ini ? `Depuis le solde du ${dateFr(ini.date)} : ${fcfa(ini.montant)}` : "Saisissez le solde de départ"} />
+        <Metric href={H("caisse")} label="À payer sous 7 jours" icone={CalendarClock} ton="chart-4" ligne="line-3" valeur={fcfa(ap.total)} sous={reste === null ? `Paie ${fcfa(ap.paie)} · fournisseurs ${fcfa(ap.fournisseurs)}` : <span className={reste < 0 ? "font-semibold text-destructive" : ""}>{reste < 0 ? `Manque ${fcfa(-reste)} : rupture à prévoir` : `Il restera ${fcfa(reste)}`}</span>} />
       </div>
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel titre={`Entrées du ${dateFr(date)}`}>

@@ -7,7 +7,8 @@ import { useStore } from "@/lib/store";
 import { usePeriode, PERIODES } from "@/lib/periode";
 import { peut, projetsVisibles } from "@/lib/perm";
 import { voc } from "@/lib/vocab";
-import { POSTES, STADES_AGRI } from "@/lib/seed";
+import { POSTES } from "@/lib/seed";
+import { stadesDe } from "@/lib/filiere";
 import { aujourdhui, avancementUnite, budgetUnite, dateFr, fcfa, kg } from "@/lib/calc";
 import { Field, Metric, Panel, Vide } from "@/components/ui";
 import { TableAvancements, TableDepenses, STATUTS } from "@/components/listes";
@@ -85,9 +86,9 @@ function Pagination({ total, page, max, setPage }: { total: number; page: number
     <div className="pagination">
       <p className="text-sm text-muted-foreground"><b className="text-foreground tabular">{nb(debut)}–{nb(fin)}</b> sur <span className="tabular">{nb(total)}</span></p>
       <div className="flex items-center gap-1.5">
-        <button className="btn btn-outline btn-sm" disabled={page === 1} onClick={() => setPage(page - 1)} aria-label="Page précédente"><ChevronLeft />Précédent</button>
+        <button className="btn btn-outline btn-sm" disabled={page === 1} onClick={() => setPage(page - 1)} aria-label="Page précédente"><ChevronLeft /><span className="max-sm:sr-only">Précédent</span></button>
         {pages.map((n, i) => <span key={n} className="flex items-center gap-1.5">{i > 0 && n - pages[i - 1] > 1 && <span className="px-1 text-muted-foreground">…</span>}<button className={`page-num ${n === page ? "is-on" : ""}`} onClick={() => setPage(n)} aria-current={n === page ? "page" : undefined}>{n}</button></span>)}
-        <button className="btn btn-outline btn-sm" disabled={page === max} onClick={() => setPage(page + 1)} aria-label="Page suivante">Suivant<ChevronRight /></button>
+        <button className="btn btn-outline btn-sm" disabled={page === max} onClick={() => setPage(page + 1)} aria-label="Page suivante"><span className="max-sm:sr-only">Suivant</span><ChevronRight /></button>
       </div>
     </div>
   );
@@ -262,7 +263,7 @@ export function Analyses({ fait }: { fait: Fait }) {
     const finApres = info.filter((x) => x.finReelle && jours(x.u.finPrevue, x.finReelle) > TOLERANCE);
     const finAvant = info.filter((x) => x.finReelle && jours(x.u.finPrevue, x.finReelle) < -TOLERANCE);
     const pasFini = info.filter((x) => !x.finReelle && x.u.finPrevue < t);
-    const etapes = s === "AGRI" ? STADES_AGRI.map((e) => ({ nom: e.stade, test: (a: number) => a === e.pct })).concat([{ nom: "Pas encore démarré", test: (a: number) => a === 0 }]) : [
+    const etapes = s === "AGRI" ? stadesDe(d).map((e) => ({ nom: e.stade, test: (a: number) => a === e.pct })).concat([{ nom: "Pas encore démarré", test: (a: number) => a === 0 }]) : [
       { nom: "Non démarré (0 %)", test: (a: number) => a === 0 }, { nom: "Démarré (1 à 49 %)", test: (a: number) => a > 0 && a < 50 }, { nom: "Avancé (50 à 99 %)", test: (a: number) => a >= 50 && a < 100 }, { nom: "Terminé (100 %)", test: (a: number) => a >= 100 },
     ];
     return (

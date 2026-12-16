@@ -2,6 +2,8 @@
 // Toutes les écritures passent par ce fichier : c'est le seul endroit à brancher sur Supabase.
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Donnees, Depense, Avancement, Recette, Projet, Utilisateur, Entreprise, LigneBudget, Secteur, StyleEntreprise, DonneesAgri } from "./types";
+import { REGLES_DEFAUT } from "./types";
+import type { Filiere } from "./filiere";
 import { definirContexte } from "./perm";
 import { donneesDemo, DEMO_REV } from "./seed";
 import { CLES_DEMO, secteurDeCle, normaliser } from "./cles";
@@ -53,7 +55,7 @@ interface Ctx {
   moi: Utilisateur | null;
   enLigne: boolean;
   lectureSeule: boolean;
-  creerProfil: (secteur: Secteur, entreprise: string, ville: string, dg: string, code: string, style?: StyleEntreprise, devise?: string) => Promise<string | null>;
+  creerProfil: (secteur: Secteur, entreprise: string, ville: string, dg: string, code: string, style?: StyleEntreprise, devise?: string, extra?: { telephone?: string; filiere?: Filiere }) => Promise<string | null>;
   /** Saisie de la clé remise par le cabinet : active la licence du profil ouvert */
   activerCle: (cle: string) => string | null;
   chargerDemo: (secteur: Secteur) => void;
@@ -151,16 +153,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       profils: Object.values(p.profils).map((x) => ({ id: x.entreprise.id, nom: x.entreprise.nom, secteur: x.entreprise.secteur, ville: x.entreprise.ville, style: x.entreprise.style, demo: x.entreprise.licence.cle === CLES_DEMO[x.entreprise.secteur], cle: x.entreprise.licence.cle })),
       donneesProfil: (id) => p.profils[id] ?? null,
       changerProfil(id) { sessionStorage.removeItem(CLE_SESSION); setMoiId(null); setP((q) => ({ ...q, actif: id })); },
-      async creerProfil(secteur, entreprise, ville, dg, code, style, devise) {
+      async creerProfil(secteur, entreprise, ville, dg, code, style, devise, extra) {
+        const tel = extra?.telephone?.replace(/[^\d+ ]/g, "").trim();
         // Création libre : essai gratuit, la clé d'activation sera saisie ensuite depuis l'application
         const id = uid("E");
         const data: Donnees = {
           version: 1,
           entreprise: { id, secteur, nom: entreprise, ville, devise: devise || "F CFA", seuilDoubleValidation: 1_000_000, seuilEcartOrange: 5, seuilEcartRouge: 10, seuilIpcRouge: 0.9,
-            licence: { secteur, utilisateursMax: UTILISATEURS_ESSAI, fin: ajouterJours(aujourdhui(), JOURS_ESSAI), cle: "", statut: "essai" }, style },
+            licence: { secteur, utilisateursMax: UTILISATEURS_ESSAI, fin: ajouterJours(aujourdhui(), JOURS_ESSAI), cle: "", statut: "essai" }, style,
+            ...(tel ? { telephone: tel, regles: { ...REGLES_DEFAUT, destinataires: [{ id: uid("dst"), nom: dg, telephone: tel, projets: "tous" as const }] } } : {}),
+            ...(secteur === "AGRI" && extra?.filiere ? { filiere: extra.filiere } : {}) },
           utilisateurs: [{ id: "u1", nom: dg, fonction: secteur === "AGRI" ? "Exploitant" : "Directeur général", role: "dg", codeHash: await hacherCode(code), projets: "tous", actif: true }],
           projets: [], depenses: [], avancements: [], recettes: [],
-          journal: sceller([], { id: uid("j"), le: new Date().toISOString(), par: "u1", action: "Profil créé", objet: entreprise, detail: `Profil ${secteur === "AGRI" ? "Agriculture" : "BTP"} · essai de ${JOURS_ESSAI} jours` }),
+          journal: sceller([], { id: uid("j"), le: new Date().toISOString(), par: "u1", action: "Profil créé", objet: entreprise, detail: `Profil ${secteur === "AGRI" ? "Agriculture" : "BTP"}${secteur === "AGRI" && extra?.filiere ? ` · filière ${extra.filiere.categorie}` : ""} · essai de ${JOURS_ESSAI} jours` }),
           ...(secteur === "AGRI" ? { agri: { ouvriers: [], pointages: [], contrats: [], articles: [], mouvements: [], cahier: [] } } : {}),
         };
         ajouterProfil(data);

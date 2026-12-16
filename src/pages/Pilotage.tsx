@@ -1,3 +1,4 @@
+import { useKpi } from "@/lib/useKpi";
 // Module 5 · Command Center : le juste nécessaire pour décider — marge, trésorerie, productivité des parcelles,
 // état et rotation des stocks, alertes prioritaires déclenchées sur des seuils fixes.
 import { useMemo } from "react";
@@ -16,6 +17,7 @@ const nb = (n: number, d = 0) => n.toLocaleString("fr-FR", { maximumFractionDigi
 const qu = (q: number, u: string) => `${nb(q)} ${q > 1 && !/(s|x|kg)$/.test(u) ? u + "s" : u}`;
 
 export function CentrePilotage() {
+  const H = useKpi();
   const { d, moi } = useStore();
   const projets = useMemo(() => (d && moi ? projetsVisibles(moi, d.projets).filter((p) => p.secteur === "AGRI") : []), [d, moi]);
   // Périmètre : l'exploitation telle qu'elle est sur le plan ; à défaut, toutes les campagnes visibles
@@ -43,10 +45,10 @@ export function CentrePilotage() {
     <div className="space-y-6 page-enter">
       <Entete sur="Pilotage · centre de commande" titre="Centre de pilotage de l'exploitation" texte="Quatre chiffres pour décider, les alertes qui demandent une action, la productivité de chaque parcelle et l'état des stocks." />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Marge nette à terminaison" icone={marge >= 0 ? TrendingUp : TrendingDown} valeur={<span className={marge < 0 ? "text-destructive" : ""}>{fcfa(marge)}</span>} sous={ca ? `${pct((marge / ca) * 100)} du chiffre d'affaires attendu des ${enCours.length} campagnes en cours` : "Aucune campagne en cours"} />
-        <Metric label="Trésorerie dégagée sur 12 mois" icone={Wallet} ton="success" ligne="line-1" valeur={<span className={tresor < 0 ? "text-destructive" : ""}>{fcfa(tresor)}</span>} sous={`À encaisser ${fcfa(f.creances)} · à payer ${fcfa(f.dettes)}`} />
-        <Metric label="Alertes rouges" icone={ShieldAlert} ton="chart-4" ligne="line-3" valeur={<span className={rouges ? "text-destructive" : ""}>{nb(rouges)}</span>} sous={`${nb(al.length - rouges)} alertes orange en plus`} />
-        <Metric label="Intrants en stock critique" icone={Package} ton="accent" ligne="line-2" valeur={<span className={critiques.some((s) => s.etat === "rupture") ? "text-destructive" : ""}>{nb(critiques.length)}</span>} sous={`sur ${nb(stocks.length)} suivis · valeur du stock ${fcfa(valeurStock)}`} />
+        <Metric href={H("structure")} label="Marge nette à terminaison" icone={marge >= 0 ? TrendingUp : TrendingDown} valeur={<span className={marge < 0 ? "text-destructive" : ""}>{fcfa(marge)}</span>} sous={ca ? `${pct((marge / ca) * 100)} du chiffre d'affaires attendu des ${enCours.length} campagnes en cours` : "Aucune campagne en cours"} />
+        <Metric href={H("caisse")} label="Trésorerie dégagée sur 12 mois" icone={Wallet} ton="success" ligne="line-1" valeur={<span className={tresor < 0 ? "text-destructive" : ""}>{fcfa(tresor)}</span>} sous={`À encaisser ${fcfa(f.creances)} · à payer ${fcfa(f.dettes)}`} />
+        <Metric href={peut.voirTableauDG(moi.role) ? "#/app/alertes" : undefined} label="Alertes rouges" icone={ShieldAlert} ton="chart-4" ligne="line-3" valeur={<span className={rouges ? "text-destructive" : ""}>{nb(rouges)}</span>} sous={`${nb(al.length - rouges)} alertes orange en plus`} />
+        <Metric href={peut.magasin(moi.role) ? "#/app/magasin" : undefined} label="Intrants en stock critique" icone={Package} ton="accent" ligne="line-2" valeur={<span className={critiques.some((s) => s.etat === "rupture") ? "text-destructive" : ""}>{nb(critiques.length)}</span>} sous={`sur ${nb(stocks.length)} suivis · valeur du stock ${fcfa(valeurStock)}`} />
       </div>
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Panel titre="Alertes prioritaires" action={<a href="#/app/alertes" className="btn btn-ghost btn-sm">Toutes les alertes</a>}>

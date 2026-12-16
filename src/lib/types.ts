@@ -1,4 +1,5 @@
 // Modèle de données du cœur commun (voir supabase/schema.sql pour la version serveur)
+import type { Filiere } from "./filiere";
 export type Secteur = "BTP" | "AGRI";
 export type Role = "dg" | "controleur" | "comptable" | "chef_exploitation" | "chef_terrain" | "magasinier" | "conseiller" | "auditeur";
 export type Statut = "en_attente" | "validee" | "rejetee" | "annulee";
@@ -30,21 +31,26 @@ export interface Entreprise {
   tresorerieInitiale?: { montant: number; date: string; par: string; le: string }; // solde caisse + banque au début du suivi
   numeroCnpsEmployeur?: string;
   objectifsCA?: Record<string, number>; // année « 2026 » → objectif de chiffre d'affaires
+  telephone?: string; // WhatsApp du dirigeant : alertes et rapport du jour
+  filiere?: Filiere; // AGRI : catégorie agricole, unités, étapes, travaux et indicateurs de l'exploitation
 }
-export interface Destinataire { id: string; nom: string; telephone?: string; email?: string; projets: string[] | "tous" }
+/** Volet du rapport de la semaine : ce que le destinataire a besoin de savoir, selon son rôle */
+export type Volet = "direction" | "finances" | "technique" | "equipe" | "magasin" | "sante";
+export interface Destinataire { id: string; nom: string; telephone?: string; email?: string; projets: string[] | "tous"; volet?: Volet; utilisateurId?: string }
 export interface ReglesAlerte {
   posteOrange: number; // % du budget d'un poste consommé → alerte orange
   posteRouge: number; // % → alerte rouge
   depassementExigeDG: boolean; // une dépense qui fait dépasser le budget du poste doit être validée par le DG
   incidentJours: number; // AGRI : jours sans traitement avant alerte rouge
   destinataires: Destinataire[];
+  envoisHebdo?: Record<string, string[]>; // lundi de la semaine → destinataires à qui le rapport a été envoyé
   prixAnormalPct?: number; // prix unitaire au-dessus du prix moyen de x % → alerte
   sansPreuveJours?: number; // dépense sans justificatif depuis x jours → alerte
   urgentsSemaine?: number; // nombre d'achats urgents par chantier et par semaine → alerte
   fournisseurImpaye?: number; // reste à payer à un fournisseur au-delà duquel on alerte
   ecartReceptionPct?: number; // écart de livraison toléré
 }
-export const REGLES_DEFAUT: Required<ReglesAlerte> = { posteOrange: 80, posteRouge: 100, depassementExigeDG: true, incidentJours: 2, destinataires: [], prixAnormalPct: 20, sansPreuveJours: 3, urgentsSemaine: 4, fournisseurImpaye: 2_000_000, ecartReceptionPct: 0 };
+export const REGLES_DEFAUT: Required<ReglesAlerte> = { posteOrange: 80, posteRouge: 100, depassementExigeDG: true, incidentJours: 2, destinataires: [], envoisHebdo: {}, prixAnormalPct: 20, sansPreuveJours: 3, urgentsSemaine: 4, fournisseurImpaye: 2_000_000, ecartReceptionPct: 0 };
 export interface StyleEntreprise {
   logo?: string; // data URL PNG
   couleur?: string; // couleur principale #RRGGBB

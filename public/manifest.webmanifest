@@ -1,1 +1,26 @@
-{ "name": "Chronos · Pilotage de projets de terrain", "short_name": "Chronos", "start_url": "/", "display": "standalone", "background_color": "#f6f8fa", "theme_color": "#1f3550", "icons": [{ "src": "/favicon.png", "sizes": "512x512", "type": "image/png" }] }
+{
+  "id": "/",
+  "name": "Project Performance Manager",
+  "short_name": "PPM",
+  "description": "Pilotage des chantiers BTP et des campagnes agricoles : budget, dépenses, avancement, marge, trésorerie et alertes, même sans Internet.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#12301f",
+  "background_color": "#f2eee5",
+  "categories": ["business", "productivity", "finance"],
+  "icons": [
+    { "src": "/icones/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icones/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icones/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icones/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Saisir sur le terrain", "short_name": "Saisir", "url": "/#/app/terrain", "icons": [{ "src": "/icones/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Vue d'ensemble", "short_name": "Vue d'ensemble", "url": "/#/app/tableau", "icons": [{ "src": "/icones/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Validations", "short_name": "Validations", "url": "/#/app/validations", "icons": [{ "src": "/icones/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

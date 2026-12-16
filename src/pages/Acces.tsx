@@ -5,12 +5,14 @@ import { problemeCode } from "@/lib/securite";
 import { CODES_DEMO } from "@/lib/seed";
 import { ouvrirLegal, PiedDePage, CABINET } from "@/components/legal";
 import type { StyleEntreprise } from "@/lib/types";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { ChoixPersonne } from "@/components/choixPersonne";
-import { VitrineConnexion } from "@/components/vitrine";
+import { ChoixFiliere, ApercuFiliere } from "@/components/filiere";
+import { construireFiliere, type ModeleFiliere } from "@/lib/filiere";
 import { ArrowRight, Pause, Play, Wallet, Ruler, ChartNoAxesCombined, KeyRound, ShieldCheck, WifiOff, HardHat, Sprout, LockKeyhole, Repeat2, ArrowLeft, Plus } from "lucide-react";
-import { Field, LogoYapithe, useToast, envoyer, formulaire } from "@/components/ui";
+import { BoutonInstaller } from "@/components/pwa";
+import { Brand, Field, useToast, envoyer, formulaire } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { ROLES, accueilRole } from "@/lib/perm";
 import { CLES_DEMO } from "@/lib/cles";
@@ -18,6 +20,9 @@ import { voc } from "@/lib/vocab";
 import type { Secteur } from "@/lib/types";
 import carteAfrique from "@/assets/carte-afrique.png";
 import { aller, retour } from "@/lib/router";
+
+// La vitrine animée de la page de connexion (gsap, 3D) se charge à part, sans retarder l'ouverture
+const VitrineConnexion = lazy(() => import("@/components/vitrine").then((m) => ({ default: m.VitrineConnexion })));
 
 const chapitres = [
   { titre: "Chaque projet commence par un budget.", texte: "Un chantier, une parcelle, une campagne : le prévu est posé, lot par lot, poste par poste.", icon: Wallet, label: "01 / PRÉVOIR" },
@@ -79,7 +84,7 @@ export function Intro() {
   return (
     <div className="intro-page">
       <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5 md:px-10">
-        <button onClick={(e) => entrer(e, cible)} aria-label="Entrer dans l'application" className="rounded-lg p-1 transition hover:scale-[1.03]"><LogoYapithe taille={0.8} /></button>
+        <button onClick={(e) => entrer(e, cible)} aria-label="Entrer dans l'application" className="rounded-lg p-1 text-left transition hover:scale-[1.03]"><Brand /></button>
         <button className="btn btn-outline" onClick={(e) => entrer(e, cible)}>Mon espace<ArrowRight /></button>
       </header>
       <main>
@@ -87,7 +92,6 @@ export function Intro() {
           <Mosaique />
           <div className="intro-shade" />
           <div className="intro-content mx-auto max-w-7xl px-6 md:px-10">
-            <button onClick={(e) => entrer(e, cible)} aria-label="Entrer dans l'application" className="mb-6 block rounded-lg transition hover:scale-[1.03]"><LogoYapithe blanc taille={1.05} /></button>
             <p className="mb-5 flex items-center gap-2 text-sm font-medium"><span className="intro-rule" />LE CHANTIER. LE CHAMP. LA MARGE.</p>
             <h1 className="text-5xl font-semibold leading-[1.05] md:text-6xl"><span className="font-serif-it text-accent">Project</span><br />Performance Manager<span className="text-accent">.</span></h1>
             <div key={ch} className="intro-chapter mt-8 max-w-lg">
@@ -187,7 +191,7 @@ export function EspaceEntreprise({ secteur }: { secteur?: Secteur }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-6"><div className="flex items-center gap-4"><button className="btn-retour" onClick={() => retour(secteur ? "/acces" : "/")} title="Revenir à la page précédente"><ArrowLeft /><span className="hidden sm:inline">Retour</span></button><a href="#/" aria-label="Page d'accueil"><LogoYapithe taille={0.75} /></a></div></header>
+      <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-6"><div className="flex items-center gap-4"><button className="btn-retour" onClick={() => retour(secteur ? "/acces" : "/")} title="Revenir à la page précédente"><ArrowLeft /><span className="hidden sm:inline">Retour</span></button><a href="#/" aria-label="Page d'accueil"><Brand /></a></div><BoutonInstaller className="btn btn-outline btn-sm" /></header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 pb-12 page-enter" key={secteur ?? "choix"}>
         {!secteur ? (
           <>
@@ -246,7 +250,10 @@ export function EspaceEntreprise({ secteur }: { secteur?: Secteur }) {
 export function Activation({ secteurChoisi }: { secteurChoisi?: Secteur }) {
   const { creerProfil, chargerDemo, profils } = useStore();
   const toast = useToast();
-  const [f, setF] = useState({ entreprise: "", ville: "Yaoundé", dg: "", code: "", code2: "" });
+  const [f, setF] = useState({ entreprise: "", ville: "Yaoundé", dg: "", code: "", code2: "", telephone: "+237 ", cle: "" });
+  const [cat, setCat] = useState<{ categorie: string; modele: ModeleFiliere }>({ categorie: "", modele: "autre" });
+  const [avecCle, setAvecCle] = useState(false);
+  const filiere = cat.categorie.trim() ? construireFiliere(cat.categorie, cat.modele) : null;
   const [style, setStyle] = useState<StyleEntreprise>({ couleur: NUANCIER[0].hex });
   const [personnaliser, setPersonnaliser] = useState(false);
   const [devise, setDevise] = useState("F CFA");
@@ -259,26 +266,30 @@ export function Activation({ secteurChoisi }: { secteurChoisi?: Secteur }) {
     if (!secteurChoisi) return setErreur("Choisissez d'abord le domaine de votre entreprise : BTP ou Agriculture.");
     if (!f.entreprise.trim()) return setErreur("Indiquez le nom de votre entreprise.");
     if (!f.dg.trim()) return setErreur(`Indiquez votre nom (${secteurChoisi === "AGRI" ? "exploitant" : "directeur général"}).`);
+    const chiffresTel = f.telephone.replace(/\D/g, "");
+    if (chiffresTel.length > 3 && chiffresTel.length < 8) return setErreur("Le numéro WhatsApp semble incomplet.");
+    if (secteurChoisi === "AGRI" && !filiere) return setErreur("Choisissez votre catégorie d'agriculture, ou saisissez-la si elle n'est pas dans la liste.");
     const pb = problemeCode(f.code);
     if (pb) return setErreur(pb);
     if (f.code !== f.code2) return setErreur("Les deux codes ne sont pas identiques.");
     if (!accepte) return setErreur("Acceptez les conditions d'utilisation et la politique de confidentialité.");
     setPatiente(true);
-    const err = await creerProfil(secteurChoisi, f.entreprise.trim(), f.ville.trim(), f.dg.trim(), f.code, style, devise);
+    const err = await creerProfil(secteurChoisi, f.entreprise.trim(), f.ville.trim(), f.dg.trim(), f.code, style, devise, { telephone: chiffresTel.length > 3 ? f.telephone : undefined, filiere: secteurChoisi === "AGRI" && filiere ? filiere : undefined });
     setPatiente(false);
     if (err) return setErreur(err);
-    toast(`Bienvenue ! Votre profil ${voc(secteurChoisi).espace} est prêt : ${JOURS_ESSAI} jours d'essai gratuit.`);
+    if (avecCle && f.cle.trim()) sessionStorage.setItem("ppm-cle-initiale", f.cle.trim());
+    toast(`Bienvenue ! Votre profil ${voc(secteurChoisi).espace} est prêt${secteurChoisi === "AGRI" && filiere ? ` pour « ${filiere.categorie} »` : ""} : ${JOURS_ESSAI} jours d'essai gratuit.`);
     aller("/app/tableau");
   };
   const demo = (s: Secteur) => { chargerDemo(s); toast(`Démonstration ${voc(s).espace} ouverte.`); aller("/connexion"); };
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-6"><div className="flex items-center gap-4"><button className="btn-retour" onClick={() => retour(secteurChoisi ? `/acces/${secteurChoisi === "BTP" ? "btp" : "agriculture"}` : "/acces")} title="Revenir à la page précédente"><ArrowLeft /><span className="hidden sm:inline">Retour</span></button><a href="#/" aria-label="Page d'accueil"><LogoYapithe taille={0.75} /></a></div>{profils.length > 0 && <a href={secteurChoisi ? `#/acces/${secteurChoisi === "BTP" ? "btp" : "agriculture"}` : "#/acces"} className="btn btn-outline btn-sm"><Repeat2 />Profils existants</a>}</header>
+      <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-6"><div className="flex items-center gap-4"><button className="btn-retour" onClick={() => retour(secteurChoisi ? `/acces/${secteurChoisi === "BTP" ? "btp" : "agriculture"}` : "/acces")} title="Revenir à la page précédente"><ArrowLeft /><span className="hidden sm:inline">Retour</span></button><a href="#/" aria-label="Page d'accueil"><Brand /></a></div>{profils.length > 0 && <a href={secteurChoisi ? `#/acces/${secteurChoisi === "BTP" ? "btp" : "agriculture"}` : "#/acces"} className="btn btn-outline btn-sm"><Repeat2 />Profils existants</a>}</header>
       <main className="mx-auto grid w-full max-w-6xl flex-1 content-start gap-6 px-6 pb-12 md:grid-cols-[1.25fr_1fr] page-enter">
         <form className="panel p-6 md:p-8" {...formulaire(valider)}>
           <p className="flex flex-wrap items-center gap-2"><span className="tag tag-ok">Essai gratuit de {JOURS_ESSAI} jours</span><span className="tag">Sans clé d'activation</span></p>
           <h1 className="mt-4 text-2xl font-bold">Créer le profil de votre entreprise</h1>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">Deux minutes suffisent. Vous saisirez la clé d'activation remise par Yapithe &amp; Partners plus tard, depuis votre espace.</p>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">Deux minutes suffisent. La clé d'activation remise par Yapithe &amp; Partners se saisit maintenant ou plus tard, depuis votre espace.</p>
           <div className="mt-6 grid gap-4">
             <div>
               <p className="field mb-2"><span>Domaine de l'entreprise</span></p>
@@ -293,12 +304,20 @@ export function Activation({ secteurChoisi }: { secteurChoisi?: Secteur }) {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Nom de l'entreprise"><input className="input" value={f.entreprise} onChange={set("entreprise")} autoFocus /></Field>
-              <Field label="Ville"><input className="input" value={f.ville} onChange={set("ville")} /></Field>
-<div className="sm:col-span-2"><Field label={secteurChoisi === "AGRI" ? "Votre nom (exploitant)" : "Votre nom (directeur général)"}><input className="input" value={f.dg} onChange={set("dg")} /></Field></div>
+              <Field label="Ville ou localité"><input className="input" value={f.ville} onChange={set("ville")} placeholder="Ex. : Yaoundé, Douala, Bafoussam, Kribi" /></Field>
+              <Field label={secteurChoisi === "AGRI" ? "Votre nom (exploitant principal)" : "Votre nom (directeur général)"}><input className="input" value={f.dg} onChange={set("dg")} /></Field>
+              <Field label="Numéro WhatsApp" aide="Pour recevoir les alertes et le rapport du jour."><input className="input tabular" type="tel" inputMode="tel" value={f.telephone} onChange={set("telephone")} placeholder="+237 6XX XX XX XX" /></Field>
               <Field label="Code personnel (4 à 6 chiffres)" aide="Pour vous connecter. Enregistré chiffré."><input className="input tabular" type="password" autoComplete="new-password" inputMode="numeric" maxLength={6} value={f.code} onChange={(e) => { setF({ ...f, code: e.target.value.replace(/\D/g, "") }); setErreur(""); }} /></Field>
               <Field label="Confirmer le code"><input className="input tabular" type="password" autoComplete="new-password" inputMode="numeric" maxLength={6} value={f.code2} onChange={(e) => { setF({ ...f, code2: e.target.value.replace(/\D/g, "") }); setErreur(""); }} /></Field>
               <div className="sm:col-span-2"><Field label="Devise des montants"><select className="input" value={devise} onChange={(e) => setDevise(e.target.value)}>{DEVISES.map((x) => <option key={x.code} value={x.code}>{x.code} · {x.nom}</option>)}</select></Field></div>
             </div>
+            {secteurChoisi === "AGRI" && (
+              <div className="grid gap-3 rounded-xl border p-4">
+                <div><p className="text-sm font-bold">Catégorie d'agriculture</p><p className="mt-0.5 text-xs leading-5 text-muted-foreground">Elle adapte les unités, les étapes de culture, les travaux de terrain et les indicateurs. Votre filière n'est pas dans la liste ? Choisissez « Autre » et écrivez-la.</p></div>
+                <ChoixFiliere categorie={cat.categorie} changer={(categorie, modele) => { setCat({ categorie, modele }); setErreur(""); }} />
+                {filiere && <ApercuFiliere f={filiere} />}
+              </div>
+            )}
             {personnaliser ? (
               <div>
                 <p className="mb-1 text-sm font-bold">Style de l'entreprise</p>
@@ -307,6 +326,11 @@ export function Activation({ secteurChoisi }: { secteurChoisi?: Secteur }) {
               </div>
             ) : (
               <button type="button" className="flex items-center gap-2 self-start text-sm font-semibold text-primary hover:underline" onClick={() => setPersonnaliser(true)}><Plus size={16} />Ajouter le logo et la couleur de l'entreprise (facultatif)</button>
+            )}
+            {avecCle ? (
+              <Field label="Clé d'activation remise par Yapithe & Partners" aide="Appliquée dès l'ouverture de votre espace. Sans clé, l'essai gratuit démarre."><input className="input tabular uppercase tracking-wider" value={f.cle} onChange={set("cle")} placeholder="XXXX-XXXX-XXXX-XXXX" autoComplete="off" /></Field>
+            ) : (
+              <button type="button" className="flex items-center gap-2 self-start text-sm font-semibold text-primary hover:underline" onClick={() => setAvecCle(true)}><KeyRound size={16} />J'ai déjà ma clé d'activation</button>
             )}
             <label className="flex items-start gap-3 text-sm leading-6 text-muted-foreground">
               <input type="checkbox" className="mt-1.5 h-4 w-4 shrink-0 accent-[var(--primary)]" checked={accepte} onChange={(e) => { setAccepte(e.target.checked); setErreur(""); }} />
@@ -413,7 +437,7 @@ export function Connexion() {
           <button type="button" className="font-semibold text-foreground hover:underline" onClick={() => ouvrirLegal("conditions")}>Conditions</button>
         </footer>
       </div>
-      <div className="cx-droite"><VitrineConnexion secteur={secteur} /></div>
+      <div className="cx-droite"><Suspense fallback={null}><VitrineConnexion secteur={secteur} /></Suspense></div>
     </div>
   );
 }

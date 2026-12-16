@@ -1,0 +1,224 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Langage visuel « scroll-craft » de Project Performance Manager
+   Forêt profonde, os et ambre ; Archivo élargi pour la voix, Geist pour le texte.
+   Les jetons de scroll-craft (--sc-*) sont branchés sur ceux de l'application :
+   la couleur de chaque entreprise (--primary) reste la couleur d'action.
+   ═══════════════════════════════════════════════════════════════════════════ */
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/geist";
+@import "./vendor/scrollcraft/scrollcraft.css" layer(scrollcraft);
+
+:root {
+  --intro-ink: #0e2a1f;
+  --intro-paper: #f7f3ea;
+  --radius: 0.625rem;
+  --background: #f2eee4;
+  --foreground: #13231c;
+  --card: #fffcf5;
+  --card-foreground: #13231c;
+  --popover: #fffcf5;
+  --popover-foreground: #13231c;
+  --primary: var(--couleur-entreprise, #1d6b47);
+  --primary-foreground: #fffcf5;
+  --secondary: color-mix(in oklch, var(--primary) 10%, var(--card));
+  --secondary-foreground: #13231c;
+  --muted: #e9e4d8;
+  --muted-foreground: #556158;
+  --accent: #f2a516;
+  --accent-foreground: #1b1405;
+  --destructive: #c23b28;
+  --destructive-foreground: #fffcf5;
+  --success: #2c8a55;
+  --warning: #dc960f;
+  --border: #dcd5c6;
+  --input: #c5bead;
+  --ring: var(--primary);
+  --chart-1: var(--primary);
+  --chart-2: #e39a12;
+  --chart-3: #3e9b6e;
+  --chart-4: #5d7f8b;
+  --chart-5: #c23b28;
+  --sidebar: #0e2a1f;
+  --sidebar-foreground: #e9e3d4;
+  --sidebar-primary: #f2a516;
+  --sidebar-primary-foreground: #1b1405;
+  --sidebar-accent: #17392c;
+  --sidebar-accent-foreground: #fffcf5;
+  --sidebar-border: #24493b;
+  --sidebar-ring: #f2a516;
+  --ambre-texte: #8a5806;
+
+  /* scroll-craft : six rôles et deux familles, pris dans les jetons de l'application */
+  --sc-canvas: var(--background);
+  --sc-surface: var(--card);
+  --sc-ink: var(--foreground);
+  --sc-ink-soft: var(--muted-foreground);
+  --sc-accent: var(--accent);
+  --sc-accent-ink: var(--accent-foreground);
+  --sc-font-display: "Archivo Variable", "Archivo", system-ui, sans-serif;
+  --sc-font-text: "Geist Variable", "Geist", system-ui, sans-serif;
+  --sc-shadow-color: 152 45% 9%;
+  --ease-out: var(--sc-ease-out);
+}
+
+/* L'application n'hérite pas du défilement doux ni de la grande base de la page d'accueil */
+html { scroll-behavior: auto; }
+html:has(.vitrine-ppm) { scroll-behavior: smooth; }
+body { font-family: var(--sc-font-text); }
+.app-shell, .acces-page, .cx-page { font-size: 15px; line-height: 1.5; letter-spacing: -0.003em; }
+:focus-visible { outline-color: var(--ring); }
+.app-sidebar :focus-visible { outline-color: var(--sidebar-ring); }
+
+/* ───────── Typographie ───────── */
+h1, h2, h3 { font-family: var(--sc-font-display); }
+.app-content main h1 {
+  font-size: clamp(1.85rem, 1.25rem + 1.7vw, 2.75rem);
+  font-weight: 800; font-stretch: 112%; letter-spacing: -0.028em; line-height: 1.04;
+  text-wrap: balance; color: var(--foreground);
+  animation: titre-entre 820ms var(--sc-ease-out) both;
+}
+.app-content main h1 + p, .app-content main .eyebrow { animation: fondu-entre 600ms var(--sc-ease-out) both 80ms; }
+.eyebrow { font-family: var(--sc-font-text); font-size: 11px; font-weight: 700; letter-spacing: 0.13em; color: var(--ambre-texte); }
+.panel-head h2 { font-family: var(--sc-font-display); font-size: 16.5px; font-weight: 750; font-stretch: 106%; letter-spacing: -0.012em; }
+.dialog h3 { font-family: var(--sc-font-display); font-stretch: 106%; font-weight: 750; letter-spacing: -0.015em; }
+.kpi-value { font-family: var(--sc-font-display); font-size: clamp(22px, 0.95rem + 0.75vw, 29px); font-weight: 780; font-stretch: 104%; letter-spacing: -0.025em; line-height: 1.1; overflow-wrap: break-word; }
+@keyframes titre-entre { from { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(0.42em); } to { opacity: 1; clip-path: inset(0 0 -20% 0); transform: none; } }
+@keyframes fondu-entre { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ───────── Menu latéral : forêt, ambre pour l'endroit où l'on est ───────── */
+.app-sidebar { background: var(--sidebar); color: var(--sidebar-foreground); border-right: 0; }
+.app-sidebar::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .05;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>"); }
+.app-sidebar > * { position: relative; }
+.app-sidebar .bg-background { background: var(--sidebar-accent); }
+.app-sidebar .border, .app-sidebar .border-t, .app-sidebar .border-l { border-color: var(--sidebar-border); }
+.app-sidebar .text-muted-foreground { color: color-mix(in oklab, var(--sidebar-foreground) 66%, transparent); }
+.app-sidebar .text-foreground { color: var(--sidebar-accent-foreground); }
+.app-sidebar .tag { background: color-mix(in oklab, var(--sidebar-primary) 18%, transparent); color: #ffd98a; border-radius: 999px; }
+.nav-groupe { color: color-mix(in oklab, var(--sidebar-primary) 88%, white); letter-spacing: .16em; }
+.nav-item { color: color-mix(in oklab, var(--sidebar-foreground) 76%, transparent); border-radius: 10px; font-size: 13.5px; transition: background-color 160ms var(--sc-ease-out), color 160ms var(--sc-ease-out); }
+.nav-item:hover { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
+.nav-active, .nav-active:hover { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); box-shadow: inset 3px 0 0 var(--sidebar-primary); }
+.nav-active svg { color: var(--sidebar-primary); }
+.nav-sous { color: color-mix(in oklab, var(--sidebar-foreground) 70%, transparent); border-radius: 8px; }
+.nav-sous:hover { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
+.nav-sous.is-active { color: var(--sidebar-accent-foreground); background: var(--sidebar-accent); box-shadow: inset 2px 0 0 var(--sidebar-primary); }
+.app-sidebar .btn-outline { background: transparent; border-color: var(--sidebar-border); color: var(--sidebar-foreground); }
+.app-sidebar .btn-outline:hover { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
+.app-sidebar .btn-ghost { color: var(--sidebar-foreground); }
+.app-sidebar .btn-ghost:hover { background: var(--sidebar-accent); }
+
+/* ───────── En-tête collant, horloge, barre de progression du défilement ───────── */
+.app-entete { position: sticky; top: 0; z-index: 40; background: color-mix(in oklab, var(--background) 84%, transparent); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
+.app-entete-titre { font-family: var(--sc-font-display); font-weight: 750; font-stretch: 106%; letter-spacing: -0.01em; font-size: 15.5px; }
+.app-progres { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); pointer-events: none; }
+.horloge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); font-size: 12.5px; font-weight: 600; color: var(--foreground); white-space: nowrap; }
+.horloge svg { color: var(--ambre-texte); }
+.horloge-date { color: var(--muted-foreground); font-weight: 500; }
+
+/* ───────── Surfaces : un fond os, des cartes levées avec une lumière d'arête ───────── */
+.panel { border-radius: 16px; border-color: var(--border); background: var(--card); box-shadow: var(--sc-e1), inset 0 1px 0 #ffffff; }
+.panel-head { padding: 18px 22px; }
+.metric-card { border-radius: 16px; padding: 22px; box-shadow: var(--sc-e1), inset 0 1px 0 #ffffff; transition: transform 220ms var(--sc-ease-out), box-shadow 220ms var(--sc-ease-out), border-color 220ms var(--sc-ease-out); }
+@media (hover: hover) and (pointer: fine) { .metric-card:hover { transform: translateY(-4px); box-shadow: var(--sc-e2), inset 0 1px 0 #ffffff; border-color: color-mix(in oklab, var(--primary) 55%, var(--border)); } }
+.metric-line { height: 4px; opacity: .9; }
+.metric-accent svg { color: var(--ambre-texte); }
+.coverage-tile { border-radius: 16px; box-shadow: var(--sc-e1), inset 0 1px 0 #ffffff; transition: border-color 180ms var(--sc-ease-out), transform 220ms var(--sc-ease-out), box-shadow 220ms var(--sc-ease-out); }
+@media (hover: hover) and (pointer: fine) { button.coverage-tile:hover, a.coverage-tile:hover { transform: translateY(-3px); box-shadow: var(--sc-e2); } }
+.dashboard-panels { border-color: var(--border); }
+
+/* ───────── Contrôles ───────── */
+.btn { border-radius: 10px; font-weight: 650; letter-spacing: -0.005em; transition: transform 120ms var(--sc-ease-out), background-color 160ms var(--sc-ease-out), border-color 160ms var(--sc-ease-out), color 160ms var(--sc-ease-out), box-shadow 160ms var(--sc-ease-out); }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.btn-primary { box-shadow: 0 1px 0 color-mix(in oklab, white 22%, transparent) inset, 0 6px 16px -10px color-mix(in oklab, var(--primary) 80%, black); }
+.btn-outline { background: var(--card); border-color: var(--input); }
+.input, .select-field { border-radius: 10px; background: var(--card); transition: border-color 160ms var(--sc-ease-out), box-shadow 160ms var(--sc-ease-out); }
+.input:focus-visible, .select-field:focus-visible { outline: 0; border-color: var(--primary); box-shadow: 0 0 0 4px color-mix(in oklab, var(--primary) 16%, transparent); }
+.tabs { gap: 2px; }
+.tab { font-weight: 650; border-bottom-width: 3px; transition: color 160ms var(--sc-ease-out); }
+.tab.is-active { color: var(--foreground); border-bottom-color: var(--accent); }
+.tag, .status { border-radius: 999px; padding-inline: 10px; }
+.progress { height: 9px; border-radius: 999px; }
+.progress > i { border-radius: 999px; }
+.data-table th { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); background: color-mix(in oklab, var(--muted) 70%, var(--card)); }
+.data-table tbody tr { transition: background-color 140ms var(--sc-ease-out); }
+.data-table tbody tr:hover { background: color-mix(in oklab, var(--accent) 7%, var(--card)); }
+.avatar-initials { background: var(--sidebar); color: #ffd98a; font-weight: 700; }
+.btn-retour { border-radius: 10px; }
+
+/* ───────── Fenêtres, notifications, messages ───────── */
+.dialog-backdrop { background: color-mix(in oklab, var(--intro-ink) 58%, transparent); backdrop-filter: blur(6px); }
+.dialog { border-radius: 20px; box-shadow: var(--sc-e3), inset 0 1px 0 #ffffff; animation: dialog-in 360ms var(--sc-ease-out) both; }
+.dialog-icon { border-radius: 12px; background: var(--sidebar); color: var(--sidebar-primary); }
+.notif-panel { border-radius: 16px; box-shadow: var(--sc-e3); animation: dialog-in 240ms var(--sc-ease-out) both; }
+.toast { background: var(--sidebar); color: var(--sidebar-foreground); border-radius: 14px; box-shadow: var(--sc-e3); }
+.banner-off { background: var(--sidebar); }
+
+/* ───────── Mouvement : les blocs arrivent quand on les atteint ───────── */
+.mvt-pret .app-content main :is(.panel, .metric-card, .coverage-tile):not([data-vu]) { opacity: 0; transform: translateY(26px) scale(.985); }
+.mvt-pret .app-content main :is(.panel, .metric-card, .coverage-tile)[data-vu] {
+  transition: opacity 620ms var(--sc-ease-out) var(--vu-d, 0ms), transform 760ms var(--sc-ease-out) var(--vu-d, 0ms), box-shadow 220ms var(--sc-ease-out), border-color 220ms var(--sc-ease-out);
+}
+.mvt-pret .app-content main .metric-card[data-vu] .kpi-value { animation: chiffre-entre 900ms var(--sc-ease-out) both calc(var(--vu-d, 0ms) + 120ms); }
+@keyframes chiffre-entre { from { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(55%); } to { opacity: 1; clip-path: inset(0 0 -30% 0); transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .app-content main h1, .app-content main h1 + p, .app-content main .eyebrow { animation: none; }
+  .app-progres { display: none; }
+}
+@media print {
+  .app-content main :is(.panel, .metric-card, .coverage-tile) { opacity: 1 !important; transform: none !important; }
+  .app-entete { position: static; }
+}
+
+/* Mobile : barre du bas sur fond forêt */
+@media (max-width: 767px) {
+  .mobile-nav { background: var(--sidebar); border-top-color: var(--sidebar-border); }
+  .mobile-nav a { color: color-mix(in oklab, var(--sidebar-foreground) 70%, transparent); }
+  .mobile-nav a.is-active { color: #ffd98a; }
+}
+
+/* Pages d'accès : même voix */
+.cx-titre { font-family: var(--sc-font-display); font-stretch: 112%; font-weight: 800; letter-spacing: -0.03em; }
+
+/* ═══════════ Design vert : choisi par l'utilisateur (le design blanc reste celui par défaut) ═══════════ */
+html[data-theme="vert"] {
+  --background: #0b1611;
+  --foreground: #e6ede8;
+  --card: #12211a;
+  --card-foreground: #e6ede8;
+  --popover: #15261e;
+  --popover-foreground: #e6ede8;
+  --primary: color-mix(in oklch, var(--couleur-entreprise, #1d6b47) 52%, #d8f3e3);
+  --primary-foreground: #04120b;
+  --secondary: color-mix(in oklch, var(--primary) 16%, var(--card));
+  --secondary-foreground: #e6ede8;
+  --muted: #1a2b23;
+  --muted-foreground: #a3b4aa;
+  --accent: #f2a516;
+  --accent-foreground: #1b1405;
+  --destructive: #f07261;
+  --destructive-foreground: #1d0905;
+  --success: #52c487;
+  --warning: #f1b440;
+  --border: #283d33;
+  --input: #3a5046;
+  --chart-2: #f0b13a;
+  --chart-3: #5cc08c;
+  --chart-4: #8fb0bb;
+  --chart-5: #f07261;
+  --sidebar: #07130e;
+  --sidebar-accent: #10261c;
+  --sidebar-border: #1c372b;
+  --ambre-texte: #f3b84a;
+  --sc-shadow-color: 0 0% 0%;
+  color-scheme: dark;
+}
+/* Les diapositives, les exports et l'impression restent toujours en clair */
+html .pzd, html .pz-impression, html .pzp {
+  --background: #f2eee4; --foreground: #13231c; --card: #fffcf5; --card-foreground: #13231c; --muted: #e9e4d8; --muted-foreground: #556158;
+  --border: #dcd5c6; --input: #c5bead; --primary: var(--couleur-entreprise, #1d6b47); --secondary: color-mix(in oklch, var(--primary) 10%, var(--card)); --primary-foreground: #fffcf5; --destructive: #c23b28; --success: #2c8a55; --sidebar: #0e2a1f; color-scheme: light;
+}
+@media print { html[data-theme] {
+  --background: #f2eee4; --foreground: #13231c; --card: #fffcf5; --card-foreground: #13231c; --muted: #e9e4d8; --muted-foreground: #556158;
+  --border: #dcd5c6; --input: #c5bead; --primary: var(--couleur-entreprise, #1d6b47); --secondary: color-mix(in oklch, var(--primary) 10%, var(--card)); --primary-foreground: #fffcf5; --destructive: #c23b28; --success: #2c8a55; --sidebar: #0e2a1f; color-scheme: light;
+} }

@@ -1,3 +1,4 @@
+import { useKpi } from "@/lib/useKpi";
 // Module 4 · Comptabilité analytique et coûts : charges directes et indirectes par parcelle,
 // coûts préétablis contre coûts réels, coût de revient au kilo, seuil de rentabilité, flux financiers.
 import { useMemo, useState } from "react";
@@ -53,6 +54,7 @@ export function Analytique() {
 
 // ═══════════════ Coût de revient ═══════════════
 function CoutRevient({ d, projets, filtre, voirMarge }: { d: Donnees; projets: Projet[]; filtre: React.ReactNode; voirMarge: boolean }) {
+  const H = useKpi();
   const lignes = useMemo(() => analyse(d, projets), [d, projets]);
   const [fiche, setFiche] = useState<LigneAna | null>(null);
   const tot = (f: (l: LigneAna) => number) => lignes.reduce((s, l) => s + f(l), 0);
@@ -68,10 +70,10 @@ function CoutRevient({ d, projets, filtre, voirMarge }: { d: Donnees; projets: P
       {lignes.length === 0 ? <Vide titre="Aucune parcelle dans ce périmètre" texte="Choisissez un autre périmètre, ou liez les parcelles des campagnes au plan de l'exploitation." /> : (
         <>
           <div className={`grid gap-4 sm:grid-cols-2 ${voirMarge ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
-            <Metric label="Coût complet à date" icone={Calculator} valeur={fcfa(tot((l) => l.complet))} sous={`dont ${fcfa(tot((l) => l.indirect))} de charges indirectes ventilées`} />
-            <Metric label="Coût de revient au kilo" icone={Scale} ton="accent" ligne="line-2" valeur={parKg(coutKg)} sous={preKg ? <>Préétabli : {parKg(preKg)}{ecartKg !== null && <b className={ecartKg > 0 ? " text-destructive" : " text-success"}> ({ecartKg > 0 ? "+" : ""}{pct(ecartKg)})</b>}</> : "Pas de coût préétabli"} />
-            {voirMarge && <Metric label="Marge nette à terminaison" icone={tot((l) => l.margeNette) >= 0 ? TrendingUp : TrendingDown} ton="chart-4" ligne="line-3" valeur={<span className={tot((l) => l.margeNette) < 0 ? "text-destructive" : ""}>{fcfa(tot((l) => l.margeNette))}</span>} sous={`Sur ${kg(prod)} produits ou attendus`} />}
-            <Metric label="Parcelles sous le seuil de rentabilité" icone={TrendingDown} ton="primary" ligne="line-1" valeur={<span className={sousSeuil.length ? "text-destructive" : ""}>{nb(sousSeuil.length)}</span>} sous={sousSeuil.length ? `La production ne couvre pas le coût complet sur ${sousSeuil.length > 1 ? "ces parcelles" : "cette parcelle"}` : `Les ${nb(lignes.length)} parcelles couvrent leur coût complet`} />
+            <Metric href={H("cout-revient")} label="Coût complet à date" icone={Calculator} valeur={fcfa(tot((l) => l.complet))} sous={`dont ${fcfa(tot((l) => l.indirect))} de charges indirectes ventilées`} />
+            <Metric href={H("cout-revient")} label="Coût de revient au kilo" icone={Scale} ton="accent" ligne="line-2" valeur={parKg(coutKg)} sous={preKg ? <>Préétabli : {parKg(preKg)}{ecartKg !== null && <b className={ecartKg > 0 ? " text-destructive" : " text-success"}> ({ecartKg > 0 ? "+" : ""}{pct(ecartKg)})</b>}</> : "Pas de coût préétabli"} />
+            {voirMarge && <Metric href={H("structure")} label="Marge nette à terminaison" icone={tot((l) => l.margeNette) >= 0 ? TrendingUp : TrendingDown} ton="chart-4" ligne="line-3" valeur={<span className={tot((l) => l.margeNette) < 0 ? "text-destructive" : ""}>{fcfa(tot((l) => l.margeNette))}</span>} sous={`Sur ${kg(prod)} produits ou attendus`} />}
+            <Metric href={H("cout-revient")} label="Parcelles sous le seuil de rentabilité" icone={TrendingDown} ton="primary" ligne="line-1" valeur={<span className={sousSeuil.length ? "text-destructive" : ""}>{nb(sousSeuil.length)}</span>} sous={sousSeuil.length ? `La production ne couvre pas le coût complet sur ${sousSeuil.length > 1 ? "ces parcelles" : "cette parcelle"}` : `Les ${nb(lignes.length)} parcelles couvrent leur coût complet`} />
           </div>
           <Panel titre="Coût de revient par parcelle" action={<span className="text-xs text-muted-foreground">Cliquez sur une ligne pour le détail</span>}>
             <div className="scroll-x"><table className="data-table min-w-[980px]"><thead><tr>
@@ -141,6 +143,7 @@ function Ecart({ v, petit = false }: { v: number; petit?: boolean }) {
   return <span className={`font-semibold ${v > 0 ? "text-success" : "text-destructive"}`}>{v > 0 ? "+" : "−"}{fcfa(Math.abs(v))}{!petit && <span className="block text-xs font-normal">{v > 0 ? "favorable" : "défavorable"}</span>}</span>;
 }
 function Ecarts({ d, projets, filtre }: { d: Donnees; projets: Projet[]; filtre: React.ReactNode }) {
+  const H = useKpi();
   const lignes = useMemo(() => ecarts(d, projets), [d, projets]);
   const achats = useMemo(() => ecartsPrixAchat(d), [d]);
   const tot = (f: (l: (typeof lignes)[number]) => number) => lignes.reduce((s, l) => s + f(l), 0);
@@ -153,10 +156,10 @@ function Ecarts({ d, projets, filtre }: { d: Donnees; projets: Projet[]; filtre:
       {lignes.length === 0 ? <Vide titre="Aucune parcelle récoltée dans ce périmètre" texte="L'analyse des écarts compare le prévu et le réel une fois la récolte enregistrée." /> : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Metric label="Écart total sur la marge" icone={marge >= 0 ? TrendingUp : TrendingDown} valeur={<span className={marge < 0 ? "text-destructive" : "text-success"}>{marge >= 0 ? "+" : "−"}{fcfa(Math.abs(marge))}</span>} sous={`Surtout dû ${principal[0]}`} />
-            <Metric label="Écart sur prix de vente" icone={Coins} ton="accent" ligne="line-2" valeur={<Ecart v={prix} petit />} sous="(prix obtenu − prix prévu) × quantité récoltée" />
-            <Metric label="Écart sur rendement" icone={Scale} ton="chart-4" ligne="line-3" valeur={<Ecart v={rdt} petit />} sous="(récolte réelle − récolte prévue) × prix prévu" />
-            <Metric label="Écart sur dépenses" icone={Calculator} ton="success" ligne="line-1" valeur={<Ecart v={dep} petit />} sous="budget − charges directes à terminaison" />
+            <Metric href={H("ecarts")} label="Écart total sur la marge" icone={marge >= 0 ? TrendingUp : TrendingDown} valeur={<span className={marge < 0 ? "text-destructive" : "text-success"}>{marge >= 0 ? "+" : "−"}{fcfa(Math.abs(marge))}</span>} sous={`Surtout dû ${principal[0]}`} />
+            <Metric href={H("ecarts")} label="Écart sur prix de vente" icone={Coins} ton="accent" ligne="line-2" valeur={<Ecart v={prix} petit />} sous="(prix obtenu − prix prévu) × quantité récoltée" />
+            <Metric href={H("ecarts")} label="Écart sur rendement" icone={Scale} ton="chart-4" ligne="line-3" valeur={<Ecart v={rdt} petit />} sous="(récolte réelle − récolte prévue) × prix prévu" />
+            <Metric href={H("ecarts")} label="Écart sur dépenses" icone={Calculator} ton="success" ligne="line-1" valeur={<Ecart v={dep} petit />} sous="budget − charges directes à terminaison" />
           </div>
           <Panel titre="Écarts par parcelle récoltée">
             <div className="scroll-x"><table className="data-table min-w-[1040px]"><thead><tr><th>Parcelle</th><th className="text-right">Chiffre d'affaires prévu → réel</th><th className="text-right">Écart sur prix</th><th className="text-right">Écart sur rendement</th><th className="text-right">Écart sur dépenses</th><th className="text-right">Écart sur marge</th></tr></thead><tbody>
@@ -190,6 +193,7 @@ function Ecarts({ d, projets, filtre }: { d: Donnees; projets: Projet[]; filtre:
 // ═══════════════ Charges indirectes ═══════════════
 const VIDE_CI = { libelle: "", categorie: "amortissement" as ChargeIndirecte["categorie"], montant: "", du: `${new Date().getFullYear()}-01-01`, au: `${new Date().getFullYear()}-12-31`, cle: "surface" as CleRepartition };
 function Indirectes({ d, projets }: { d: Donnees; projets: Projet[] }) {
+  const H = useKpi();
   const { moi, modifierAgri, lectureSeule } = useStore();
   const toast = useToast();
   const charges = d.agri?.chargesIndirectes ?? [];
@@ -218,9 +222,9 @@ function Indirectes({ d, projets }: { d: Donnees; projets: Projet[] }) {
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-3">
-        <Metric label="Charges indirectes enregistrées" icone={Layers} valeur={fcfa(total)} sous={`${nb(charges.length)} charge${charges.length > 1 ? "s" : ""} : amortissements, frais généraux, encadrement`} />
-        <Metric label="Ventilées sur les parcelles" icone={PieChart} ton="success" ligne="line-1" valeur={fcfa(total - nonVentile)} sous={`Sur ${nb(new Set(detail.flatMap((x) => x.lignes.map((y) => y.cle))).size)} parcelles de campagne`} />
-        <Metric label="Non ventilées" icone={Info} ton="accent" ligne="line-2" valeur={<span className={nonVentile ? "text-destructive" : ""}>{fcfa(nonVentile)}</span>} sous={nonVentile ? "Aucune campagne sur la période : vérifiez les dates" : "Tout est réparti"} />
+        <Metric href={H("structure")} label="Charges indirectes enregistrées" icone={Layers} valeur={fcfa(total)} sous={`${nb(charges.length)} charge${charges.length > 1 ? "s" : ""} : amortissements, frais généraux, encadrement`} />
+        <Metric href={H("structure")} label="Ventilées sur les parcelles" icone={PieChart} ton="success" ligne="line-1" valeur={fcfa(total - nonVentile)} sous={`Sur ${nb(new Set(detail.flatMap((x) => x.lignes.map((y) => y.cle))).size)} parcelles de campagne`} />
+        <Metric href={H("structure")} label="Non ventilées" icone={Info} ton="accent" ligne="line-2" valeur={<span className={nonVentile ? "text-destructive" : ""}>{fcfa(nonVentile)}</span>} sous={nonVentile ? "Aucune campagne sur la période : vérifiez les dates" : "Tout est réparti"} />
       </div>
       <Panel titre="Registre des charges indirectes" action={gerer && <button className="btn btn-primary btn-sm" onClick={() => ouvrir("nouvelle")}><Plus />Nouvelle charge</button>}>
         {charges.length === 0 ? <Vide titre="Aucune charge indirecte" texte="Enregistrez les amortissements du matériel, les frais généraux et l'encadrement : ils seront répartis automatiquement sur les parcelles." /> : (
@@ -263,6 +267,7 @@ function Indirectes({ d, projets }: { d: Donnees; projets: Projet[] }) {
 
 // ═══════════════ Flux financiers ═══════════════
 function Flux({ d, projets, filtre, voirMarge }: { d: Donnees; projets: Projet[]; filtre: React.ReactNode; voirMarge: boolean }) {
+  const H = useKpi();
   const ids = useMemo(() => new Set(projets.map((p) => p.id)), [projets]);
   const f = useMemo(() => flux(d, ids, 12), [d, ids]);
   const lignes = useMemo(() => analyse(d, projets), [d, projets]);
@@ -277,10 +282,10 @@ function Flux({ d, projets, filtre, voirMarge }: { d: Donnees; projets: Projet[]
     <>
       <div className="filtres">{filtre}</div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Encaissé sur 12 mois" icone={HandCoins} ton="success" ligne="line-1" valeur={fcfa(enc)} sous="Ventes et avances réellement reçues" />
-        <Metric label="Décaissé sur 12 mois" icone={Wallet} valeur={fcfa(dec)} sous="Dépenses réglées, paie comprise" />
-        <Metric label="Créances clients" icone={Receipt} ton="accent" ligne="line-2" valeur={fcfa(f.creances)} sous="Vendu mais pas encore encaissé" />
-        <Metric label="Dettes à payer" icone={Scale} ton="chart-4" ligne="line-3" valeur={<span className={f.dettes > 0 ? "text-destructive" : ""}>{fcfa(f.dettes)}</span>} sous={`Main-d'œuvre ${fcfa(f.dettesMO)} · fournisseurs ${fcfa(f.dettesFournisseurs)}`} />
+        <Metric href={H("tresorerie")} label="Encaissé sur 12 mois" icone={HandCoins} ton="success" ligne="line-1" valeur={fcfa(enc)} sous="Ventes et avances réellement reçues" />
+        <Metric href={H("tresorerie")} label="Décaissé sur 12 mois" icone={Wallet} valeur={fcfa(dec)} sous="Dépenses réglées, paie comprise" />
+        <Metric href={H("creances")} label="Créances clients" icone={Receipt} ton="accent" ligne="line-2" valeur={fcfa(f.creances)} sous="Vendu mais pas encore encaissé" />
+        <Metric href={H("caisse")} label="Dettes à payer" icone={Scale} ton="chart-4" ligne="line-3" valeur={<span className={f.dettes > 0 ? "text-destructive" : ""}>{fcfa(f.dettes)}</span>} sous={`Main-d'œuvre ${fcfa(f.dettesMO)} · fournisseurs ${fcfa(f.dettesFournisseurs)}`} />
       </div>
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel titre="Encaissements et décaissements, mois par mois"><div className="p-5"><FluxColonnes lignes={f.lignes} /></div></Panel>

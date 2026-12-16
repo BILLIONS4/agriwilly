@@ -1,21 +1,15 @@
 // Données de démonstration (entreprise et personnes fictives)
-import type { Donnees, Projet, Depense, Avancement, Recette, Poste, Unite, LigneBudget, Secteur, DonneesAgri, Ouvrier, Pointage, Contrat, Article, MouvementStock, NoteCulture, Incident, ParcelleFonciere, StatutFoncier, Equipe, Bareme, ChargeIndirecte, Avance, Accident, Client, Livraison, Inventaire } from "./types";
+import { construireFiliere } from "./filiere";
+import type { Donnees, Projet, Depense, Avancement, Recette, Poste, Unite, LigneBudget, Secteur, DonneesAgri, Ouvrier, Pointage, Contrat, Article, MouvementStock, NoteCulture, Incident, ParcelleFonciere, StatutFoncier, Equipe, Bareme, ChargeIndirecte, Avance, Accident, Client, Livraison, Inventaire, Role, Volet, Destinataire, ReglesAlerte } from "./types";
+import { REGLES_DEFAUT } from "./types";
 import { versGps, centre as centrePoly } from "./foncier";
 import { CLES_DEMO } from "./cles";
 import { lireCsv, exploitationDe, campagnesDe } from "./importCsv";
 import { scellerTout } from "./sceau";
 import { CSV_AGRI } from "./fichierAgri";
 
-export const STADES_AGRI = [
-  { stade: "Préparation du sol", pct: 10 },
-  { stade: "Semis / plantation", pct: 25 },
-  { stade: "Levée", pct: 35 },
-  { stade: "Entretien / sarclage", pct: 50 },
-  { stade: "Traitement", pct: 65 },
-  { stade: "Floraison / fructification", pct: 75 },
-  { stade: "Récolte en cours", pct: 90 },
-  { stade: "Récolte terminée", pct: 100 },
-];
+// Étapes de culture par défaut : définies avec les filières, reprises ici pour les modules qui les importent encore
+export { STADES_AGRI } from "./filiere";
 
 export const POSTES: Record<Poste, string> = {
   main_oeuvre: "Main-d'œuvre",
@@ -225,7 +219,7 @@ export function donneesDemo(secteur: Secteur): Donnees {
     passe("P7", "Haricot – campagne 2025 A", "Grossistes du marché Mfoundi", "2025-03-15", "2025-06-30", 700, [["Parcelle Nord", "Haricot", 2, 1000, 1_000_000], ["Parcelle Sud", "Haricot", 1, 1000, 500_000]], "u7", [[1900, 60], [1050, 40]]);
     passe("P8", "Arachide – campagne 2025 B", "Marché de Mbankomo", "2025-08-20", "2025-12-20", 600, [["Parcelle A", "Arachide", 3, 1200, 1_350_000], ["Parcelle B", "Arachide", 2, 1200, 900_000]], "u4", [[3300, 120], [2050, 80]]);
     passe("P9", "Maïs – campagne 2026 A", "Coopérative de Mbankomo", "2026-02-15", "2026-06-25", 280, [["Parcelle 1", "Maïs", 1.5, 3200, 1_000_000]], "u4", [[4500, 200]]);
-    entreprise = { id: "E-AGR", secteur: "AGRI", nom: "Ferme Les Collines SARL", ville: "Mbankomo", devise: "F CFA", seuilDoubleValidation: 500_000, seuilEcartOrange: 5, seuilEcartRouge: 10, seuilIpcRouge: 0.9, licence: { secteur: "AGRI", utilisateursMax: 10, fin: "2027-12-31", cle: CLES_DEMO.AGRI } };
+    entreprise = { id: "E-AGR", secteur: "AGRI", nom: "Ferme Les Collines SARL", ville: "Mbankomo", devise: "F CFA", telephone: "+237 690 12 34 56", filiere: { ...construireFiliere("Cultures vivrières & maraîchage", "vivrier"), unites: ["ha", "kg", "sacs", "tonnes", "cageots"] }, seuilDoubleValidation: 500_000, seuilEcartOrange: 5, seuilEcartRouge: 10, seuilIpcRouge: 0.9, licence: { secteur: "AGRI", utilisateursMax: 10, fin: "2027-12-31", cle: CLES_DEMO.AGRI } };
     utilisateurs = [
       { id: "u1", nom: "Hélène Mvondo", fonction: "Exploitante, gérante", role: "dg", code: CODE_DEMO, projets: "tous", actif: true },
       { id: "u2", nom: "Aïcha Bello", fonction: "Contrôleuse de gestion", role: "controleur", code: CODE_DEMO, projets: "tous", actif: true },
@@ -260,7 +254,12 @@ export function donneesDemo(secteur: Secteur): Donnees {
     const lot = (n: number) => recettes.find((r) => r.libelle === `Vente grossiste – lot ${n}`);
     [["bl1", 1], ["bl2", 2]].forEach(([b, n]) => { const r = lot(n as number), l = agri.livraisons?.find((x) => x.id === b); if (r && l) { r.livraisonId = l.id; l.recetteId = r.id; r.libelle = `Vente tomate – ${l.numero} – Grossistes du marché Mfoundi`; } });
   }
-  return { version: 1, entreprise: { ...entreprise, ...tresorerie, demoRev: DEMO_REV }, utilisateurs, projets, depenses, avancements, recettes, journal: scellerTout(journal), agri, achats: ach.achats, fournisseurs: ach.fournisseurs };
+  // Rapport de la semaine : chaque membre de l'équipe reçoit la version de son rôle, plus un associé (numéros fictifs)
+  const voletDe: Partial<Record<Role, Volet>> = { dg: "direction", comptable: "finances", chef_exploitation: "technique", chef_terrain: "equipe", magasinier: "magasin", conseiller: "sante" };
+  const destinataires: Destinataire[] = utilisateurs.filter((u) => voletDe[u.role] && u.id !== "u2").map((u, i) => ({ id: `dst-${u.id}`, nom: `${u.nom} (${u.fonction})`, telephone: `+237 6${(77 + i * 3) % 100} ${String(100 + i * 37).padStart(3, "0")} ${String(210 + i * 41).slice(0, 3)}`, projets: u.projets, volet: voletDe[u.role]!, utilisateurId: u.id }));
+  destinataires.push({ id: "dst-associe", nom: "M. Ndzana (associé)", telephone: "+237 699 00 11 22", email: "associe@exemple.cm", projets: "tous", volet: "direction" });
+  const regles: ReglesAlerte = { ...REGLES_DEFAUT, ...(entreprise.regles ?? {}), destinataires: [...(entreprise.regles?.destinataires ?? []), ...destinataires] };
+  return { version: 1, entreprise: { ...entreprise, ...tresorerie, regles, demoRev: DEMO_REV }, utilisateurs, projets, depenses, avancements, recettes, journal: scellerTout(journal), agri, achats: ach.achats, fournisseurs: ach.fournisseurs };
 }
 
 // Démonstration des modules agricoles : journaliers, prestataires, magasin, cahier de culture
@@ -476,7 +475,7 @@ function agriDemo(projets: Projet[]): DonneesAgri {
 export const CODE_DEMO = "2008";
 export const CODES_DEMO: Record<string, string> = new Proxy({}, { get: () => CODE_DEMO });
 /** Révision des démonstrations : une démo enregistrée sur l'appareil avec une révision plus ancienne est rechargée à neuf */
-export const DEMO_REV = 5;
+export const DEMO_REV = 7; // 7 : destinataires du rapport de la semaine
 
 // ═══════════ Achats, fournisseurs et stock de démonstration ═══════════
 import type { Achat, Fournisseur, Reglement, Paiement } from "./types";

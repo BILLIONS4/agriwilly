@@ -1,3 +1,4 @@
+import { useKpi } from "@/lib/useKpi";
 import { useState } from "react";
 import { ArrowLeft, Gauge, TrendingUp, Wallet, Activity, Wheat, Scale, Receipt, PencilLine, HandCoins, Printer } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -13,6 +14,7 @@ const ONGLETS = ["Synthèse", "Budget", "Dépenses", "Avancement", "Recettes", "
 const LIB_ONGLET = (o: string, agri: boolean) => (o === "Recettes" ? (agri ? "Ventes" : "Décomptes") : o === "Avancement" && agri ? "Stades culturaux" : o);
 
 export function ProjetDetail({ id }: { id: string }) {
+  const H = useKpi();
   const { d, moi } = useStore();
   const [onglet, setOnglet] = useState<(typeof ONGLETS)[number]>("Synthèse");
   if (!d || !moi) return null;
@@ -38,19 +40,19 @@ export function ProjetDetail({ id }: { id: string }) {
       {onglet === "Synthèse" && (
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {peut.voirMarge(moi.role) ? <Metric label="Marge à terminaison" icone={TrendingUp} ton="success" ligne="line-1" valeur={<span className={k.margeTerminaison < 0 ? "text-destructive" : ""}>{fcfa(k.margeTerminaison)}</span>} sous={`${pct(k.margePct, 1)} de ${fcfa(k.chiffreAffaires)}${agri ? " de ventes attendues" : " de marché"} · objectif ${pct(p.margeVisee)}`} /> : <Metric label="Avancement validé" icone={TrendingUp} ton="success" ligne="line-1" valeur={pct(k.avancement)} sous="Moyenne des parcelles, pondérée par le budget" />}
-            <Metric label="Coût à terminaison" icone={Gauge} valeur={fcfa(k.coutTerminaison)} sous={`Budget ${fcfa(k.budget)} · écart ${k.ecartPct > 0 ? "+" : ""}${pct(k.ecartPct, 1)}`} />
-            <Metric label="Indice de performance des coûts" icone={Activity} ton="chart-4" ligne="line-3" valeur={<span className={k.ipc !== null && k.ipc < d.entreprise.seuilIpcRouge ? "text-destructive" : ""}>{k.ipc === null ? "—" : dec(k.ipc, 2)}</span>} sous={`${pct(k.avancement)} réalisé pour ${pct(k.consommationPct)} du budget dépensé`} />
-            <Metric label="Dépenses" icone={Wallet} valeur={fcfa(k.reel)} sous={`Validées · ${fcfa(k.engage)} en attente de validation`} />
+            {peut.voirMarge(moi.role) ? <Metric href={H("marge", p.id)} label="Marge à terminaison" icone={TrendingUp} ton="success" ligne="line-1" valeur={<span className={k.margeTerminaison < 0 ? "text-destructive" : ""}>{fcfa(k.margeTerminaison)}</span>} sous={`${pct(k.margePct, 1)} de ${fcfa(k.chiffreAffaires)}${agri ? " de ventes attendues" : " de marché"} · objectif ${pct(p.margeVisee)}`} /> : <Metric label="Avancement validé" icone={TrendingUp} ton="success" ligne="line-1" valeur={pct(k.avancement)} sous="Moyenne des parcelles, pondérée par le budget" />}
+            <Metric href={H("cout", p.id)} label="Coût à terminaison" icone={Gauge} valeur={fcfa(k.coutTerminaison)} sous={`Budget ${fcfa(k.budget)} · écart ${k.ecartPct > 0 ? "+" : ""}${pct(k.ecartPct, 1)}`} />
+            <Metric href={H("avancement", p.id)} label="Indice de performance des coûts" icone={Activity} ton="chart-4" ligne="line-3" valeur={<span className={k.ipc !== null && k.ipc < d.entreprise.seuilIpcRouge ? "text-destructive" : ""}>{k.ipc === null ? "—" : dec(k.ipc, 2)}</span>} sous={`${pct(k.avancement)} réalisé pour ${pct(k.consommationPct)} du budget dépensé`} />
+            <Metric href={H("cout", p.id)} label="Dépenses" icone={Wallet} valeur={fcfa(k.reel)} sous={`Validées · ${fcfa(k.engage)} en attente de validation`} />
             {agri ? (
               <>
-                <Metric label="Coût de production" icone={Wheat} ton="accent" ligne="line-2" valeur={k.coutKg ? `${Math.round(k.coutKg)} F/kg` : "—"} sous={`Prix de vente attendu ${p.prixVenteKg} F/kg · production estimée ${kg(k.productionEstimeeKg)}`} />
-                <Metric label="Seuil de rentabilité" icone={Scale} valeur={k.seuilKg ? kg(k.seuilKg) : "—"} sous={k.tauxPerte !== null ? `Pertes post-récolte ${pct(k.tauxPerte)} (${kg(k.perteKg)} sur ${kg(k.recolteKg)})` : `Production prévue ${kg(k.productionPrevueKg)}`} />
+                <Metric href={H("cout-revient", p.id)} label="Coût de production" icone={Wheat} ton="accent" ligne="line-2" valeur={k.coutKg ? `${Math.round(k.coutKg)} F/kg` : "—"} sous={`Prix de vente attendu ${p.prixVenteKg} F/kg · production estimée ${kg(k.productionEstimeeKg)}`} />
+                <Metric href={H("cout-revient", p.id)} label="Seuil de rentabilité" icone={Scale} valeur={k.seuilKg ? kg(k.seuilKg) : "—"} sous={k.tauxPerte !== null ? `Pertes post-récolte ${pct(k.tauxPerte)} (${kg(k.perteKg)} sur ${kg(k.recolteKg)})` : `Production prévue ${kg(k.productionPrevueKg)}`} />
               </>
             ) : (
               <>
-                <Metric label="Travaux non facturés" icone={Receipt} ton="accent" ligne="line-2" valeur={fcfa(k.nonFacture)} sous={`Facturé ${fcfa(k.facture)} · encaissé ${fcfa(k.encaisse)}`} />
-                <Metric label="Trésorerie du projet" icone={HandCoins} valeur={<span className={k.tresorerie < 0 ? "text-destructive" : ""}>{fcfa(k.tresorerie)}</span>} sous="Encaissé moins dépensé" />
+                <Metric href={H("tresorerie", p.id)} label="Travaux non facturés" icone={Receipt} ton="accent" ligne="line-2" valeur={fcfa(k.nonFacture)} sous={`Facturé ${fcfa(k.facture)} · encaissé ${fcfa(k.encaisse)}`} />
+                <Metric href={H("tresorerie", p.id)} label="Trésorerie du projet" icone={HandCoins} valeur={<span className={k.tresorerie < 0 ? "text-destructive" : ""}>{fcfa(k.tresorerie)}</span>} sous="Encaissé moins dépensé" />
               </>
             )}
           </div>

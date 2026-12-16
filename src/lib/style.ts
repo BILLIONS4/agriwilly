@@ -49,8 +49,8 @@ export function useStyleEntreprise(style?: StyleEntreprise) {
   useEffect(() => {
     const r = document.documentElement.style;
     if (!couleur || !couleurLisible(couleur)) return;
-    r.setProperty("--primary", couleur);
-    r.setProperty("--secondary", `color-mix(in oklch, ${couleur} 8%, white)`);
-    return () => { r.removeProperty("--primary"); r.removeProperty("--secondary"); };
+    // La couleur de l'entreprise passe par une variable : le thème (clair ou sombre) en déduit les teintes lisibles
+    r.setProperty("--couleur-entreprise", couleur);
+    return () => { r.removeProperty("--couleur-entreprise"); };
   }, [couleur]);
 }

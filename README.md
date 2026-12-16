@@ -60,9 +60,26 @@ Le BTP et l'Agriculture ne se mélangent jamais. Une entreprise active dans les 
 ```
 npm install
 npm run dev                 # http://localhost:5173
-npm run build               # site classique dans dist/ (Cloudflare Pages, cPanel…)
+npm run build               # site classique dans dist/ (Vercel, Cloudflare Pages, cPanel…)
 npm run build:unfichier     # une seule page HTML autonome dans dist-unfichier/
 ```
+
+## Héberger sur Vercel
+
+Tout est prêt : `vercel.json` (à la racine) indique à Vercel comment construire le site (Vite, `npm ci`, `npm run build`, dossier `dist`), avec Node 22. Il applique aussi les mêmes protections que sur Cloudflare : HTTPS, règles de sécurité du contenu, interdiction d'affichage dans une autre page, micro et caméra limités au site. Enfin, il fixe le cache de l'application installable : le service worker toujours relu, les fichiers `/assets/` gardés un an.
+
+**Méthode 1, depuis GitHub (recommandée)**
+1. Déposer le contenu de `Project-Performance-Manager-source.zip` dans un dépôt GitHub.
+2. Sur vercel.com : *Add New… → Project*, choisir le dépôt, puis *Deploy*. Les réglages sont lus dans `vercel.json`, rien à saisir.
+3. Chaque modification poussée sur GitHub est remise en ligne automatiquement ; l'application installée affiche alors « Mettre à jour ».
+
+**Méthode 2, le site déjà construit, avec la ligne de commande**
+1. Dézipper `Project-Performance-Manager-site.zip` (il contient son propre `vercel.json`, réduit aux en-têtes).
+2. Dans ce dossier : `npm i -g vercel`, puis `vercel deploy --prod`.
+
+**Nom de domaine** : dans le projet Vercel, *Settings → Domains*, ajouter par exemple `app.yapithepartners.com`, puis créer chez le registraire l'enregistrement DNS indiqué par Vercel.
+
+**Offre Vercel** : l'offre gratuite Hobby est réservée à un usage personnel et non commercial. Une application vendue à des entreprises relève de l'offre Pro (ou Enterprise).
 
 Les données sont enregistrées sur l'appareil, ce qui permet de travailler hors connexion. Pour la version serveur avec plusieurs entreprises, exécuter `supabase/schema.sql` dans Supabase, puis remplacer les écritures de `src/lib/store.tsx` (le seul fichier à modifier) par des appels à Supabase.
 
@@ -76,7 +93,7 @@ Les données sont enregistrées sur l'appareil, ce qui permet de travailler hors
 - Blocage après 5 codes faux (5, puis 15, puis 60 minutes) ; essais de clés d'activation limités.
 - Fermeture automatique de session après 15 minutes d'inactivité.
 - Changement / réinitialisation des codes dans Paramètres, tracés au journal.
-- En-têtes HTTP de sécurité fournis : `public/.htaccess` (cPanel) et `public/_headers` (Cloudflare Pages) — HTTPS forcé, CSP, anti-iframe, etc.
+- En-têtes HTTP de sécurité fournis : `vercel.json` (Vercel), `public/_headers` (Cloudflare Pages) — HTTPS forcé, CSP (fond de carte OpenStreetMap autorisé), anti-iframe, etc.
 - Production : Supabase Auth + RLS (supabase/schema.sql).
 
 ### Console Yapithe (intranet) — `#/console`

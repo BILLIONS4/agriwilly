@@ -1,3 +1,4 @@
+import { ReglagesFiliere } from "@/components/filiere";
 import { useState } from "react";
 import { Download, UserPlus, KeyRound, Building2, SlidersHorizontal, RotateCcw, Search, ShieldCheck, ShieldAlert, Lock, Palette, EyeOff, BellRing, FileSpreadsheet, FileArchive, Trash2, Upload } from "lucide-react";
 import { ImportDonnees } from "@/components/importDonnees";
@@ -187,6 +188,7 @@ export function Parametres() {
             </label>
           </Panel>
         )}
+        <ReglagesFiliere />
         <Panel className="xl:col-span-2" titre={<span className="flex items-center gap-2"><Palette size={17} />Style de l'entreprise</span>} action={modif && styleModifie ? <div className="flex gap-2"><button className="btn btn-outline btn-sm" onClick={() => setStyle(null)}>Annuler</button><button className="btn btn-primary btn-sm" onClick={() => { majEntreprise({ style: styleCourant }); setStyle(null); toast("Style de l'entreprise enregistré."); }}>Enregistrer</button></div> : undefined}>
           <div className="p-5">
             {modif ? <ChoixStyle valeur={styleCourant} changer={setStyle} nom={e.nom} /> : <p className="text-sm text-muted-foreground">Seuls le DG et le contrôleur de gestion peuvent modifier le logo et la couleur de l'entreprise.</p>}

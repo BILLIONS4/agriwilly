@@ -129,3 +129,6 @@ export const projetsVisibles = (u: Utilisateur, projets: Projet[]) => (u.projets
 /** Page d'arrivée de chaque rôle après connexion */
 export const accueilRole = (r: Role) =>
   peut.voirTableauDG(r) ? "/app/tableau" : r === "magasinier" ? "/app/magasin" : r === "conseiller" ? "/app/cahier" : r === "comptable" ? "/app/f/depenses/registre" : peut.saisir(r) ? "/app/terrain" : "/app/projets";
+
+/** Rôles qui peuvent présenter les données de l'entreprise (mode Présenter) */
+export const peutPresenter = (r: Role) => ["dg", "controleur", "comptable", "chef_exploitation", "chef_terrain", "auditeur"].includes(r);

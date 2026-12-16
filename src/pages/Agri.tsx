@@ -1,5 +1,6 @@
 // Modules propres aux profils Agriculture : main-d'œuvre, magasin, cahier de culture, rapports
 import { useMemo, useState, type ReactNode } from "react";
+import { travauxDe, unitesDe } from "@/lib/filiere";
 import { createPortal } from "react-dom";
 import { PackageCheck, ClipboardList, ShieldCheck, Siren, HeartPulse, Camera, Users, UsersRound, Clock, Pencil, Trash2, Lock, MapPin, Crosshair, UserPlus, Check, MessageCircle, Wallet, Handshake, ClipboardCheck, Package, PackagePlus, PackageMinus, AlertTriangle, CloudRain, Bug, SprayCan, Stethoscope, Eye, NotebookPen, FileText, Printer, Store, Landmark, Building2, Plus, Tractor, Wheat } from "lucide-react";
 import { useStore, uid } from "@/lib/store";
@@ -314,7 +315,7 @@ function DialogPointage({ ouvert, fermer, g }: { ouvert: boolean; fermer: () => 
         <Field label="Parcelle"><SelectParcelle parcelles={parcellesEq} val={parc} set={setParc} /></Field>
         <Field label="Tâche du barème"><select className="input" value={tache} onChange={(e) => setTache(e.target.value)}><option value="">Selon le mode de paie de chacun</option>{bareme.map((x) => <option key={x.id} value={x.id}>{x.tache} · {fcfa(x.tarif)} / {MODES[x.unite][1]}</option>)}</select></Field>
         <div className="grid grid-cols-2 gap-4"><Field label="Arrivée"><input type="time" className="input tabular" value={horaire.arrivee} onChange={(e) => setHoraire({ ...horaire, arrivee: e.target.value })} /></Field><Field label="Départ"><input type="time" className="input tabular" value={horaire.depart} onChange={(e) => setHoraire({ ...horaire, depart: e.target.value })} /></Field></div>
-        <Field label="Précision sur le travail (facultatif)"><input className="input" value={travail} onChange={(e) => setTravail(e.target.value)} placeholder="Ex. : sarclage du bas de la parcelle" /></Field>
+        <Field label="Précision sur le travail (facultatif)"><input className="input" list="ppm-travaux-pt" value={travail} onChange={(e) => setTravail(e.target.value)} placeholder="Ex. : sarclage du bas de la parcelle" /><datalist id="ppm-travaux-pt">{d ? travauxDe(d).map((x) => <option key={x} value={x} />) : null}</datalist></Field>
         <div className="sm:col-span-2"><p className="field mb-2"><span>Preuve de présence</span></p><div className="flex flex-wrap gap-2">{([["photo", "Photo de l'équipe sur la parcelle"], ["emargement", "Feuille d'émargement signée"]] as const).map(([k, l]) => <button type="button" key={k} onClick={() => setPreuve(k)} className={`btn btn-sm ${preuve === k ? "btn-primary" : "btn-outline"}`}>{l}</button>)}</div></div>
         <label className="flex cursor-pointer items-center gap-3 rounded-lg border-2 border-dashed p-3 sm:col-span-2">{photo ? <img src={photo} alt="" className="h-14 w-14 rounded object-cover" /> : <Camera size={22} className="text-muted-foreground" />}<span className="text-sm font-semibold">{photo ? (preuve === "photo" ? "Photo de l'équipe ajoutée" : "Feuille d'émargement ajoutée") : preuve === "photo" ? "Photo de l'équipe sur la parcelle (obligatoire)" : "Photo de la feuille d'émargement signée (obligatoire)"}<span className="block text-xs font-normal text-muted-foreground">{preuve === "photo" ? "Prise au moment du pointage : elle prouve qui était présent." : "Chaque ouvrier signe ou appose l'empreinte de son pouce : aucun téléphone n'est demandé aux ouvriers."}</span></span><input type="file" accept="image/*" capture="environment" className="sr-only" onChange={choisirPhoto} /></label>
         <p className="rounded-md bg-muted px-3 py-2.5 text-xs leading-5 text-muted-foreground sm:col-span-2"><b className="text-foreground">Pas de réseau ?</b> Le pointage s'enregistre sur ce téléphone et la position GPS fonctionne sans réseau mobile. Si le signal GPS manque (couvert végétal, bas-fond), le pointage est gardé sans position, sans alerte. <b className="text-foreground">Les ouvriers n'ont besoin d'aucun téléphone</b> : seul le chef d'équipe pointe.</p>
@@ -350,6 +351,7 @@ function DialogOuvrier({ ouvert, fermer, g }: { ouvert: boolean; fermer: () => v
   const toast = useToast();
   const equipes = (g.a.equipes ?? []).filter((e) => e.actif);
   const init = { nom: "", telephone: "+237 ", categorie: "journalier" as CategorieOuvrier, mode: "jour" as ModePaie, tarif: "", salaire: "", travail: "", equipe: "" };
+  const travaux = g.d ? travauxDe(g.d) : [];
   const [f, setF] = useState(init);
   const [err, setErr] = useState("");
   const perm = f.categorie === "permanent";
@@ -371,7 +373,7 @@ function DialogOuvrier({ ouvert, fermer, g }: { ouvert: boolean; fermer: () => v
           <Field label="Mode de paie"><select className="input" value={f.mode} onChange={(e) => setF({ ...f, mode: e.target.value as ModePaie })}>{Object.entries(MODES).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></Field>
           <Field label={`Tarif par ${MODES[f.mode][1]} (${devise()})`}><input className="input tabular" inputMode="numeric" value={f.tarif} onChange={(e) => setF({ ...f, tarif: e.target.value })} /></Field>
         </>}
-        <div className="sm:col-span-2"><Field label="Travail habituel"><input className="input" value={f.travail} onChange={(e) => setF({ ...f, travail: e.target.value })} placeholder="Ex. : récolte, sarclage" /></Field></div>
+        <div className="sm:col-span-2"><Field label="Travail habituel"><input className="input" list="ppm-travaux-ouv" value={f.travail} onChange={(e) => setF({ ...f, travail: e.target.value })} placeholder="Ex. : récolte, sarclage" /><datalist id="ppm-travaux-ouv">{travaux.map((x) => <option key={x} value={x} />)}</datalist></Field></div>
       </div>
       {err && <p className="mt-3 text-sm font-semibold text-destructive">{err}</p>}
     </Dialog>
@@ -461,7 +463,7 @@ function Equipes({ g }: { g: ReturnType<typeof useAgri> }) {
       <Dialog ouvert={!!edB} fermer={() => setEdB(null)} icone={Wallet} titre={edB === "nouveau" ? "Nouvelle tâche au barème" : "Modifier le tarif"} sousTitre="Coût préétabli d'une tâche : il sert à calculer automatiquement la paie des pointages."
         pied={<><button className="btn btn-outline" onClick={() => setEdB(null)}>Annuler</button><button className="btn btn-primary" onClick={okB}>Enregistrer</button></>}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2"><Field label="Tâche"><input className="input" value={fb.tache} onChange={(e) => setFb({ ...fb, tache: e.target.value })} placeholder="Ex. : sarclage" /></Field></div>
+          <div className="sm:col-span-2"><Field label="Tâche"><input className="input" list="ppm-travaux-bar" value={fb.tache} onChange={(e) => setFb({ ...fb, tache: e.target.value })} placeholder="Ex. : sarclage" /><datalist id="ppm-travaux-bar">{d ? travauxDe(d).map((x) => <option key={x} value={x} />) : null}</datalist></Field></div>
           <Field label="Payée"><select className="input" value={fb.unite} onChange={(e) => setFb({ ...fb, unite: e.target.value as ModePaie })}>{Object.entries(MODES).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></Field>
           <Field label={`Tarif par ${MODES[fb.unite][1]} (${devise()})`}><input className="input tabular" inputMode="numeric" value={fb.tarif} onChange={(e) => setFb({ ...fb, tarif: e.target.value })} /></Field>
         </div>
@@ -539,10 +541,10 @@ function Prestataires({ g }: { g: ReturnType<typeof useAgri> }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Prestataire"><input className="input" value={f.prestataire} onChange={(e) => setF({ ...f, prestataire: e.target.value })} /></Field>
           <Field label="Téléphone (WhatsApp)"><input className="input tabular" value={f.telephone} onChange={(e) => setF({ ...f, telephone: e.target.value })} /></Field>
-          <Field label="Travail"><input className="input" value={f.travail} onChange={(e) => setF({ ...f, travail: e.target.value })} placeholder="Ex. : labour au tracteur" /></Field>
+          <Field label="Travail"><input className="input" list="ppm-travaux-ct" value={f.travail} onChange={(e) => setF({ ...f, travail: e.target.value })} placeholder="Ex. : labour au tracteur" /><datalist id="ppm-travaux-ct">{d ? travauxDe(d).map((x) => <option key={x} value={x} />) : null}</datalist></Field>
           <Field label="Parcelle"><SelectParcelle parcelles={parcelles} val={f.parc} set={(v) => setF({ ...f, parc: v })} /></Field>
           <Field label="Quantité prévue"><input className="input tabular" inputMode="decimal" value={f.quantite} onChange={(e) => setF({ ...f, quantite: e.target.value })} /></Field>
-          <Field label="Unité"><select className="input" value={f.unite} onChange={(e) => setF({ ...f, unite: e.target.value })}>{["ha", "voyage", "tonne", "jour", "forfait"].map((u) => <option key={u}>{u}</option>)}</select></Field>
+          <Field label="Unité"><select className="input" value={f.unite} onChange={(e) => setF({ ...f, unite: e.target.value })}>{[...new Set(["ha", ...(d ? unitesDe(d).filter((u) => u !== "ha") : []), "voyage", "tonne", "jour", "forfait"])].map((u) => <option key={u}>{u}</option>)}</select></Field>
           <div className="sm:col-span-2"><Field label={`Prix par ${f.unite} (${devise()})`}><input className="input tabular" inputMode="numeric" value={f.prix} onChange={(e) => setF({ ...f, prix: e.target.value })} /></Field></div>
         </div>
         {err && <p className="mt-3 text-sm font-semibold text-destructive">{err}</p>}
@@ -660,7 +662,7 @@ export function Magasin() {
       }}>Créer</button></>}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Désignation"><input className="input" value={na.nom} onChange={(e) => setNa({ ...na, nom: e.target.value })} placeholder={btp ? "Ex. : Ciment CPJ 42,5" : type === "intrant" ? "Ex. : NPK 20-10-10" : "Ex. : Maïs grain sec"} /></Field>
-          <Field label="Unité"><select className="input" value={na.unite} onChange={(e) => setNa({ ...na, unite: e.target.value })}>{["sac", "kg", "litre", "tonne", "carton", "caisse"].map((u) => <option key={u}>{u}</option>)}</select></Field>
+          <Field label="Unité"><select className="input" value={na.unite} onChange={(e) => setNa({ ...na, unite: e.target.value })}>{[...new Set(["sac", "kg", "litre", "tonne", "carton", "caisse", ...(d ? unitesDe(d).filter((u) => !["ha", "m²"].includes(u)) : [])])].map((u) => <option key={u}>{u}</option>)}</select></Field>
           <Field label="Seuil d'alerte"><input className="input tabular" inputMode="numeric" value={na.seuil} onChange={(e) => setNa({ ...na, seuil: e.target.value })} /></Field>
           <Field label="Date de péremption"><input type="date" className="input" value={na.peremption} onChange={(e) => setNa({ ...na, peremption: e.target.value })} /></Field>
           <Field label={type === "intrant" ? "Fournisseur" : "Acheteur habituel"}><input className="input" value={na.fournisseur} onChange={(e) => setNa({ ...na, fournisseur: e.target.value })} /></Field>

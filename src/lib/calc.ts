@@ -251,7 +251,11 @@ let deviseCourante = "F CFA";
 export const definirDevise = (d?: string) => { deviseCourante = d || "F CFA"; };
 export const devise = () => deviseCourante;
 export const fcfa = (n: number) => `${nf.format(Math.round(n)).replace(/ /g, " ")} ${deviseCourante.replace(/ /g, " ")}`;
-export const millions = (n: number) => `${(n / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} M`;
+/** Montant en millions ; sous 100 000 on garde deux décimales pour ne jamais afficher « -0 M » */
+export const millions = (n: number) => {
+  const a = Math.abs(n), d = a >= 1e5 ? 1 : 2, v = n / 1e6;
+  return `${(Math.round(v * 10 ** d) === 0 ? 0 : v).toLocaleString("fr-FR", { maximumFractionDigits: d })} M`;
+};
 export const kg = (n: number) => (n >= 1000 ? `${(n / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} t` : `${nf.format(Math.round(n))} kg`);
 export const pct = (n: number, dec = 0) => `${n.toLocaleString("fr-FR", { maximumFractionDigits: dec, minimumFractionDigits: dec })} %`;
 export const dateFr = (s: string) => (s ? new Date(s + (s.length === 10 ? "T12:00:00" : "")).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }) : "—");

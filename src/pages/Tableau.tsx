@@ -1,11 +1,14 @@
+import { useKpi } from "@/lib/useKpi";
 import { TrendingUp, Wallet, Landmark, HandCoins, ArrowRight, Gauge } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { indicateurs, alertes, millions, pct, dec } from "@/lib/calc";
 import { Metric, Panel, Pastille, Vide } from "@/components/ui";
 import { projetsVisibles } from "@/lib/perm";
 import { voc } from "@/lib/vocab";
+import { IndicateursFiliere } from "@/components/filiere";
 
 export function Tableau() {
+  const H = useKpi();
   const { d, moi } = useStore();
   if (!d || !moi) return null;
   const projets = projetsVisibles(moi, d.projets).filter((p) => p.statut === "actif");
@@ -34,11 +37,13 @@ export function Tableau() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Marge à terminaison" icone={TrendingUp} ton={tot.marge < 0 ? "accent" : "success"} ligne="line-1" valeur={<span className={tot.marge < 0 ? "text-destructive" : ""}>{millions(tot.marge)}</span>} sous={`${pct(tot.ca ? (tot.marge / tot.ca) * 100 : 0, 1)} du chiffre d'affaires attendu (${millions(tot.ca)})`} />
-        <Metric label="Coût à terminaison" icone={Gauge} valeur={millions(tot.cat)} sous={`Budget ${millions(tot.budget)} · écart ${tot.cat > tot.budget ? "+" : ""}${millions(tot.cat - tot.budget)}`} />
-        <Metric label={`Trésorerie des ${v.projets.toLowerCase()}`} icone={Landmark} ton="chart-4" ligne="line-3" valeur={<span className={tot.treso < 0 ? "text-destructive" : ""}>{millions(tot.treso)}</span>} sous={`Encaissé moins dépensé sur les ${v.projets.toLowerCase()} en cours`} />
-        <Metric label="Créances clients" icone={HandCoins} ton="accent" ligne="line-2" valeur={millions(tot.creances)} sous="Facturé ou vendu, pas encore encaissé" />
+        <Metric href={H("marge")} label="Marge à terminaison" icone={TrendingUp} ton={tot.marge < 0 ? "accent" : "success"} ligne="line-1" valeur={<span className={tot.marge < 0 ? "text-destructive" : ""}>{millions(tot.marge)}</span>} sous={`${pct(tot.ca ? (tot.marge / tot.ca) * 100 : 0, 1)} du chiffre d'affaires attendu (${millions(tot.ca)})`} />
+        <Metric href={H("cout")} label="Coût à terminaison" icone={Gauge} valeur={millions(tot.cat)} sous={`Budget ${millions(tot.budget)} · écart ${tot.cat > tot.budget ? "+" : ""}${millions(tot.cat - tot.budget)}`} />
+        <Metric href={H("tresorerie")} label={`Trésorerie des ${v.projets.toLowerCase()}`} icone={Landmark} ton="chart-4" ligne="line-3" valeur={<span className={tot.treso < 0 ? "text-destructive" : ""}>{millions(tot.treso)}</span>} sous={`Encaissé moins dépensé sur les ${v.projets.toLowerCase()} en cours`} />
+        <Metric href={H("creances")} label="Créances clients" icone={HandCoins} ton="accent" ligne="line-2" valeur={millions(tot.creances)} sous="Facturé ou vendu, pas encore encaissé" />
       </div>
+
+      <IndicateursFiliere />
 
       <Panel titre={`Tous les ${v.projets.toLowerCase()}`} action={<a href="#/app/projets" className="btn btn-ghost btn-sm">Voir le détail<ArrowRight /></a>}>
         <div className="scroll-x">

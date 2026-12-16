@@ -104,8 +104,10 @@ export function construireMoissonneuse(m: Mat) {
   // Caisse principale, capot moteur, trémie à grain
   add(place(boite(5.3, 2.05, 2.75, m.jaune, 0.22), -0.25, 1.95, 0));
   add(place(boite(3.7, 0.95, 2.6, m.jaune, 0.2), -0.95, 3.35, 0));
-  add(place(prisme([[-1.6, 0], [1.6, 0], [1.85, 0.78], [-1.85, 0.78]], 2.95, m.noir, 0.05), -0.95, 3.78, 0));
-  add(place(boite(3.9, 0.08, 3.08, m.noir, 0), -0.95, 4.62, 0));
+  const tremie = new THREE.Group();
+  tremie.add(place(prisme([[-1.6, 0], [1.6, 0], [1.85, 0.78], [-1.85, 0.78]], 2.95, m.noir, 0.05), -0.95, 3.78, 0));
+  tremie.add(place(boite(3.9, 0.08, 3.08, m.noir, 0), -0.95, 4.62, 0));
+  add(tremie);
   // Bandeau noir en diagonale sur les deux flancs
   for (const s of [-1, 1]) {
     const bande = prisme([[-2.6, 1.15], [1.2, 2.45], [1.9, 2.45], [-2.0, 1.15]], 0.03, m.noir, 0);
@@ -135,16 +137,20 @@ export function construireMoissonneuse(m: Mat) {
   for (let i = 0; i < 7; i++) echelle.add(place(boite(0.05, 0.04, 0.44, m.acier, 0), 0, -1.1 + i * 0.36, 0));
   echelle.position.set(2.55, 1.75, -1.45); echelle.rotation.x = 0; echelle.rotation.z = -0.12; add(echelle);
   // Calandre arrière, éparpilleur de paille, feux
-  add(place(boite(0.25, 1.1, 2.3, m.noir, 0.06), -2.95, 3.05, 0));
-  for (let i = 0; i < 6; i++) add(place(boite(0.04, 0.05, 2.1, m.acier, 0), -3.08, 2.65 + i * 0.16, 0));
-  add(place(boite(0.9, 0.85, 2.5, m.noir, 0.12), -3.05, 1.45, 0));
-  for (const z of [-1.2, 1.2]) add(place(boite(0.06, 0.18, 0.16, m.feu, 0), -2.92, 2.35, z));
-  add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.9, 16), m.noir), -1.9, 5.0, -0.9));
+  const moteur = new THREE.Group();
+  moteur.add(place(boite(0.25, 1.1, 2.3, m.noir, 0.06), -2.95, 3.05, 0));
+  for (let i = 0; i < 6; i++) moteur.add(place(boite(0.04, 0.05, 2.1, m.acier, 0), -3.08, 2.65 + i * 0.16, 0));
+  moteur.add(place(boite(0.9, 0.85, 2.5, m.noir, 0.12), -3.05, 1.45, 0));
+  for (const z of [-1.2, 1.2]) moteur.add(place(boite(0.06, 0.18, 0.16, m.feu, 0), -2.92, 2.35, z));
+  add(moteur);
+  tremie.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.9, 16), m.noir), -1.9, 5.0, -0.9));
   // Vis de déchargement repliée le long du toit
-  const vis = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 5.0, 20), m.noir);
-  vis.rotation.z = Math.PI / 2 - 0.04; vis.position.set(0.3, 4.6, 1.62); vis.castShadow = true; add(vis);
-  add(place(boite(0.45, 0.3, 0.3, m.noir, 0.05), 2.85, 4.48, 1.62, 0.3));
-  add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 1.1, 16), m.noir), -2.0, 4.05, 1.62));
+  const vis = new THREE.Group();
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 5.0, 20), m.noir);
+  tube.rotation.z = Math.PI / 2 - 0.04; tube.position.set(0.3, 4.6, 1.62); vis.add(tube);
+  vis.add(place(boite(0.45, 0.3, 0.3, m.noir, 0.05), 2.85, 4.48, 1.62, 0.3));
+  vis.add(place(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 1.1, 16), m.noir), -2.0, 4.05, 1.62));
+  add(vis);
   // Convoyeur incliné vers la barre de coupe
   add(place(boite(1.9, 0.95, 1.45, m.jaune, 0.1), 2.95, 1.25, 0, -0.42));
   // Barre de coupe : fond, dos incliné, lèvre, diviseurs, vis d'alimentation, rabatteur
@@ -176,7 +182,18 @@ export function construireMoissonneuse(m: Mat) {
   }
   mo.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   mo.position.x = -0.7; // centre visuel sur le plateau
-  return { mo, rabatteur: rab, roues };
+  // Vue éclatée : chaque pièce s'écarte de sa place (repère de la machine, mètres) ; ancre = point où l'on accroche l'étiquette
+  type Piece = { id: string; o: THREE.Object3D; ecart: THREE.Vector3; ancre: THREE.Vector3 };
+  const parties = ([
+    { id: "coupe", o: coupe, ecart: new THREE.Vector3(2.5, -0.05, 0), ancre: new THREE.Vector3(0.6, 1.2, -2.6) },
+    { id: "cabine", o: cab, ecart: new THREE.Vector3(0.5, 2.1, 0), ancre: new THREE.Vector3(0.1, 2.0, 0) },
+    { id: "tremie", o: tremie, ecart: new THREE.Vector3(-0.3, 3.1, 0), ancre: new THREE.Vector3(-0.95, 4.8, 0) },
+    { id: "vis", o: vis, ecart: new THREE.Vector3(0.3, 2.4, 1.8), ancre: new THREE.Vector3(1.8, 4.6, 1.62) },
+    { id: "moteur", o: moteur, ecart: new THREE.Vector3(-2.0, 0.3, 0), ancre: new THREE.Vector3(-3.1, 2.4, 0) },
+    ...roues.map((r, k) => ({ id: k % 2 === 0 ? "roue-av" : "roue-ar", o: r as THREE.Object3D, ecart: new THREE.Vector3(0, 0, Math.sign(r.position.z) * (k % 2 === 0 ? 1.8 : 1.5)), ancre: new THREE.Vector3(0, 0, 0) })),
+  ] as Piece[]).map((x) => ({ ...x, base: x.o.position.clone() }));
+  const eclater = (t: number) => { for (const x of parties) x.o.position.copy(x.base).addScaledVector(x.ecart, t); };
+  return { mo, rabatteur: rab, roues, parties, eclater };
 }
 
 /** Champ de blé : instances ondulant au vent (déformation dans le shader). zones : [rayon int, rayon ext, angle centre, demi-ouverture, nombre] */
@@ -223,15 +240,18 @@ function textureSol() {
 }
 
 export interface Scene3D { activer(actif: boolean): void; intro(): void; detruire(): void; redimensionner(): void }
+/** Pilotage par la page (accueil) : vue éclatée 0..1, bande horizontale visible [gauche, droite] en fraction, angle imposé ou rotation libre */
+export interface PilotePage { eclate: number; cadre: [number, number]; rotation: number | null }
+export interface Etiquette { id: string; x: number; y: number; profondeur: number }
 
 /** Monte la scène dans un canvas. marges : part de la hauteur occupée en haut (pastille) et en bas (texte posé par-dessus). */
-export function monterMoissonneuse(canvas: HTMLCanvasElement, o: { marges?: () => { haut: number; bas: number }; gsap?: typeof import("gsap").gsap } = {}): Scene3D {
+export function monterMoissonneuse(canvas: HTMLCanvasElement, o: { marges?: () => { haut: number; bas: number }; gsap?: typeof import("gsap").gsap; piloter?: () => PilotePage; etiquettes?: (e: Etiquette[]) => void; ratioMax?: number } = {}): Scene3D {
   const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, o.ratioMax ?? 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoftShadowMap a été retiré de three.js
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -254,7 +274,8 @@ export function monterMoissonneuse(canvas: HTMLCanvasElement, o: { marges?: () =
   const anneau = new THREE.Mesh(new THREE.RingGeometry(7.05, 7.2, 96), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0d0, emissiveIntensity: 0.15, roughness: 0.6, transparent: true, opacity: 0.35 }));
   anneau.rotation.x = -Math.PI / 2; anneau.position.y = 0.01; plateau.add(anneau);
   const chaumes = champ([[0.6, 7.0, 0, Math.PI, 1300]], 0.16, 0.12); plateau.add(chaumes.im); // chaumes courtes après le passage
-  const { mo, rabatteur: rab } = construireMoissonneuse(m);
+  const { mo, rabatteur: rab, parties, eclater } = construireMoissonneuse(m);
+  let eclat = 0, cadre: [number, number] = [0, 1];
   plateau.add(mo);
   const q = Math.min(1, Math.max(0.45, (canvas.clientWidth * canvas.clientHeight) / (560 * 850)));
   const bles = champ([[7.8, 18, 0, Math.PI, Math.round(3000 * q)], [18, 34, 0.75, 0.5, Math.round(5000 * q)]]); scene.add(bles.im);
@@ -262,7 +283,7 @@ export function monterMoissonneuse(canvas: HTMLCanvasElement, o: { marges?: () =
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { haut: { value: new THREE.Color(0x5f7aa3) }, milieu: { value: new THREE.Color(0xc9a3b4) }, horizon: { value: new THREE.Color(0xf0caa0) }, soleil: { value: new THREE.Vector3(-0.55, 0.06, -0.83).normalize() } },
     vertexShader: "varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
-    fragmentShader: "uniform vec3 haut; uniform vec3 milieu; uniform vec3 horizon; uniform vec3 soleil; varying vec3 vP; void main(){ float y = max(vP.y, 0.0); vec3 c = mix(horizon, milieu, smoothstep(0.0, 0.12, y)); c = mix(c, haut, smoothstep(0.1, 0.45, y)); float s = max(dot(normalize(vP), soleil), 0.0); c += vec3(1.0, 0.82, 0.55) * (pow(s, 900.0) * 1.2 + pow(s, 24.0) * 0.28); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}",
+    fragmentShader: "uniform vec3 haut; uniform vec3 milieu; uniform vec3 horizon; uniform vec3 soleil; varying vec3 vP; void main(){ float y = max(vP.y, 0.0); vec3 c = mix(horizon, milieu, smoothstep(0.0, 0.12, y)); c = mix(c, haut, smoothstep(0.1, 0.45, y)); float s = max(dot(normalize(vP), soleil), 0.0); c += vec3(1.0, 0.82, 0.55) * (pow(s, 900.0) * 1.2 + pow(s, 24.0) * 0.28) * smoothstep(0.0, 0.05, y); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}",
   }));
   scene.add(ciel);
   const terre = new THREE.Mesh(new THREE.CircleGeometry(250, 64), new THREE.MeshStandardMaterial({ color: 0xd8b77a, map: tex, roughness: 1 }));
@@ -275,12 +296,12 @@ export function monterMoissonneuse(canvas: HTMLCanvasElement, o: { marges?: () =
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
     const asp = w / h;
     camera.aspect = asp;
-    const vf = THREE.MathUtils.degToRad(camera.fov) / 2, hf = Math.atan(Math.tan(vf) * asp);
+    const vf = THREE.MathUtils.degToRad(camera.fov) / 2, hf = Math.atan(Math.tan(vf) * asp * Math.max(0.2, cadre[1] - cadre[0]));
     // bande libre entre la pastille (en haut) et le texte (en bas), en fraction de la hauteur
     const { haut, bas } = o.marges?.() ?? { haut: 0.12, bas: 0.3 };
     const bande = Math.max(0.3, 1 - haut - bas);
     // demi-hauteur visible (m) : la machine qui tourne (rayon ~6,2 m) tient en largeur, sa hauteur (5,3 m) dans la bande
-    const H = Math.max((6.2 / Math.tan(hf)) * Math.tan(vf), 5.3 / (2 * 0.9 * bande));
+    const H = Math.max((6.2 / Math.tan(hf)) * Math.tan(vf), 5.3 / (2 * 0.9 * bande)) * (1 + 0.75 * eclat);
     distance = H / Math.tan(vf);
     const d = distance * etat.zoom;
     camera.position.set(Math.cos(0.75) * d * Math.cos(hauteur), cible.y + d * Math.sin(hauteur), Math.sin(0.75) * d * Math.cos(hauteur));
@@ -288,7 +309,7 @@ export function monterMoissonneuse(canvas: HTMLCanvasElement, o: { marges?: () =
     brume.near = d + 6; brume.far = d * 2.2 + 30;
     // la machine est centrée dans la bande libre : décalage de la projection
     const t = haut + bande / 2 + 0.375 / H;
-    camera.setViewOffset(w, h, 0, (0.5 - t) * h, w, h);
+    camera.setViewOffset(w, h, (0.5 - (cadre[0] + cadre[1]) / 2) * w, (0.5 - t - 0.06 * eclat) * h, w, h);
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
   };
@@ -309,15 +330,31 @@ export function monterMoissonneuse(canvas: HTMLCanvasElement, o: { marges?: () =
   canvas.addEventListener("pointerup", haut); canvas.addEventListener("pointercancel", haut);
   canvas.style.cursor = "grab"; canvas.style.touchAction = "pan-y";
 
-  const horloge = new THREE.Clock();
+  // THREE.Clock est déprécié : THREE.Timer, mis à jour à chaque image et mis en pause quand l'onglet est caché
+  const horloge = new THREE.Timer(); horloge.connect(document);
   let tps = 0;
-  const image = () => {
+  const image = (t?: number) => {
+    horloge.update(t);
     const dt = Math.min(horloge.getDelta(), 0.05); tps += dt;
-    if (!tire) { etat.rot += (etat.vitesse + etat.elan) * dt; etat.elan *= Math.pow(0.04, dt); }
+    const pg = o.piloter?.();
+    if (pg) {
+      eclat += (pg.eclate - eclat) * Math.min(1, dt * (reduit ? 60 : 5));
+      eclater(eclat);
+      cadre = [cadre[0] + (pg.cadre[0] - cadre[0]) * Math.min(1, dt * 8), cadre[1] + (pg.cadre[1] - cadre[1]) * Math.min(1, dt * 8)];
+      if (pg.rotation !== null && !tire) {
+        let d = pg.rotation - etat.rot; d = Math.atan2(Math.sin(d), Math.cos(d));
+        etat.rot += d * Math.min(1, dt * 2.4); etat.elan = 0;
+      }
+    }
+    if (!tire && !(pg && pg.rotation !== null)) { etat.rot += (etat.vitesse + etat.elan) * dt; etat.elan *= Math.pow(0.04, dt); }
     plateau.rotation.y = etat.rot;
     if (!reduit) { rab.rotation.z -= dt * 2.1; bles.temps.value = tps; chaumes.temps.value = tps * 0.3; }
     placerCamera();
     renderer.render(scene, camera);
+    if (o.etiquettes) {
+      const w = canvas.clientWidth, h = canvas.clientHeight, v = new THREE.Vector3();
+      o.etiquettes(parties.map((x) => { x.o.updateWorldMatrix(true, false); v.copy(x.ancre).applyMatrix4(x.o.matrixWorld).project(camera); return { id: x.id, x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, profondeur: v.z }; }));
+    }
   };
   placerCamera(); plateau.rotation.y = etat.rot; renderer.render(scene, camera);
 
@@ -325,7 +362,7 @@ export function monterMoissonneuse(canvas: HTMLCanvasElement, o: { marges?: () =
     activer(actif) {
       if (actif === etat.actif) return;
       etat.actif = actif;
-      if (actif) { horloge.getDelta(); renderer.setAnimationLoop(image); } else renderer.setAnimationLoop(null);
+      if (actif) { horloge.update(); renderer.setAnimationLoop(image); } else renderer.setAnimationLoop(null);
     },
     intro() {
       const g = o.gsap;
@@ -340,7 +377,7 @@ export function monterMoissonneuse(canvas: HTMLCanvasElement, o: { marges?: () =
       canvas.removeEventListener("pointerdown", bas); canvas.removeEventListener("pointermove", bouge);
       canvas.removeEventListener("pointerup", haut); canvas.removeEventListener("pointercancel", haut);
       scene.traverse((x) => { const me = x as THREE.Mesh; if (me.isMesh) { me.geometry.dispose(); (Array.isArray(me.material) ? me.material : [me.material]).forEach((t) => t.dispose()); } });
-      env.dispose(); pmrem.dispose(); renderer.dispose();
+      env.dispose(); pmrem.dispose(); renderer.dispose(); horloge.dispose();
     },
   };
 }

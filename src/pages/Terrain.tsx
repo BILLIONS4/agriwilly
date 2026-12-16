@@ -4,7 +4,8 @@ import { SortiesParcelles } from "@/pages/Intrants";
 import { estBloquee, raisonBlocage } from "@/lib/foncier";
 import { useStore } from "@/lib/store";
 import { peut, projetsVisibles } from "@/lib/perm";
-import { POSTES, STADES_AGRI } from "@/lib/seed";
+import { POSTES } from "@/lib/seed";
+import { stadesDe, etapeDeRecolte } from "@/lib/filiere";
 import { avancementUnite, fcfa, devise, dateFr, lignePoste } from "@/lib/calc";
 import { compresserPhoto, position } from "@/lib/photo";
 import { Field, Panel, Vide, useToast, envoyer, formulaire } from "@/components/ui";
@@ -58,7 +59,7 @@ export function Terrain() {
     e.preventDefault();
     if (!p) return;
     const uniteId = av.uniteId || p.unites[0].id;
-    const stade = STADES_AGRI.find((s) => s.stade === av.stade);
+    const stade = stadesDe(d).find((s) => s.stade === av.stade);
     const pourcentage = agri ? stade?.pct ?? 0 : Math.max(0, Math.min(100, num(av.pourcentage)));
     if (agri && estBloquee(d, p.id, uniteId)) return toast(`Parcelle bloquée (${raisonBlocage(d, p.id, uniteId)}) : aucun nouveau stade ni récolte jusqu'à la guérison.`);
     if (!photo) return toast("Une photo prise sur place est obligatoire.");
@@ -144,8 +145,8 @@ export function Terrain() {
           )}
           {agri ? (
             <>
-              <Field label="Stade atteint"><select required className="input" value={av.stade} onChange={(e) => setAv({ ...av, stade: e.target.value })}><option value="">Choisir…</option>{STADES_AGRI.map((s) => <option key={s.stade} value={s.stade}>{s.stade}</option>)}</select></Field>
-              {av.stade.startsWith("Récolte") && <div className="grid gap-4 sm:grid-cols-2"><Field label="Quantité récoltée (kg)"><input className="input tabular" inputMode="numeric" value={av.recolte} onChange={(e) => setAv({ ...av, recolte: e.target.value })} /></Field><Field label="Quantité perdue (kg)"><input className="input tabular" inputMode="numeric" value={av.perte} onChange={(e) => setAv({ ...av, perte: e.target.value })} /></Field></div>}
+              <Field label="Stade atteint"><select required className="input" value={av.stade} onChange={(e) => setAv({ ...av, stade: e.target.value })}><option value="">Choisir…</option>{stadesDe(d).map((s) => <option key={s.stade} value={s.stade}>{s.stade}</option>)}</select></Field>
+              {etapeDeRecolte(d, av.stade) && <div className="grid gap-4 sm:grid-cols-2"><Field label="Quantité récoltée (kg)"><input className="input tabular" inputMode="numeric" value={av.recolte} onChange={(e) => setAv({ ...av, recolte: e.target.value })} /></Field><Field label="Quantité perdue (kg)"><input className="input tabular" inputMode="numeric" value={av.perte} onChange={(e) => setAv({ ...av, perte: e.target.value })} /></Field></div>}
             </>
           ) : <Field label="Avancement réalisé (%)"><input required className="input text-2xl font-bold tabular" inputMode="numeric" value={av.pourcentage} onChange={(e) => setAv({ ...av, pourcentage: e.target.value })} placeholder="0" /></Field>}
           <Field label="Observation"><textarea className="input" value={av.note} onChange={(e) => setAv({ ...av, note: e.target.value })} placeholder={agri ? "État de la culture, maladie, pluie…" : "Travaux faits, effectif, difficulté…"} /></Field>

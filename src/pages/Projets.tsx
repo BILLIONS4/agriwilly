@@ -20,10 +20,10 @@ export function Projets() {
     <div className="space-y-6 page-enter">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div><p className="eyebrow">Profil {v.espace} · {projets.length} {v.projets.toLowerCase()}</p><h1 className="mt-2 text-2xl font-bold md:text-3xl">{v.projets}</h1></div>
-        {creer && <button className="btn btn-primary" onClick={() => setNouveau(true)}><Plus />Nouveau {v.projet}</button>}
+        {creer && <button className="btn btn-primary" onClick={() => setNouveau(true)}><Plus />{v.unPprojet.startsWith("une") ? "Nouvelle" : "Nouveau"} {v.projet}</button>}
       </div>
       {projets.length === 0 ? (
-        <Panel><Vide titre="Aucun projet" texte={creer ? "Créez un chantier BTP ou une campagne agricole : ses lots ou parcelles, et le budget de chacun." : "Aucun projet ne vous est encore attribué. Demandez au contrôleur de gestion de vous en affecter un."} action={creer && <button className="btn btn-primary" onClick={() => setNouveau(true)}><Plus />Nouveau {v.projet}</button>} /></Panel>
+        <Panel><Vide titre="Aucun projet" texte={creer ? "Créez un chantier BTP ou une campagne agricole : ses lots ou parcelles, et le budget de chacun." : "Aucun projet ne vous est encore attribué. Demandez au contrôleur de gestion de vous en affecter un."} action={creer && <button className="btn btn-primary" onClick={() => setNouveau(true)}><Plus />{v.unPprojet.startsWith("une") ? "Nouvelle" : "Nouveau"} {v.projet}</button>} /></Panel>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {projets.map((p) => {
