@@ -1,3 +1,4 @@
+import { useCoucheRetour } from "@/lib/router";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, X, Camera, MapPin, OctagonX } from "lucide-react";
@@ -19,6 +20,7 @@ const PAIEMENT = { especes: "Espèces", banque: "Banque", mobile_money: "Mobile 
 
 export function Photo({ src }: { src?: string }) {
   const [grand, setGrand] = useState(false);
+  useCoucheRetour(grand, () => setGrand(false));
   if (!src) return <span className="grid h-14 w-14 place-items-center rounded-md border border-dashed text-muted-foreground" title="Sans justificatif"><Camera size={16} /></span>;
   return (
     <>

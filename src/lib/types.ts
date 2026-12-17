@@ -67,6 +67,8 @@ export interface Utilisateur {
   code?: string; // ancien format en clair : converti en empreinte au chargement puis supprimé
   projets: string[] | "tous";
   actif: boolean;
+  /** Photo de profil réelle : carré de 256 px compressé en JPEG (environ 20 Ko) */
+  photo?: string;
 }
 export interface Unite {
   id: string;
@@ -185,6 +187,7 @@ export type ModePaie = "jour" | "tache" | "sac" | "heure";
 export type CategorieOuvrier = "permanent" | "journalier" | "tacheron";
 export interface Ouvrier {
   id: string; nom: string; telephone: string; mode: ModePaie; tarif: number; travail: string; actif: boolean;
+  photo?: string; // photo réelle (carré 256 px compressé) pour reconnaître la personne au pointage
   categorie?: CategorieOuvrier; // absent = journalier
   equipeId?: string;
   salaireMensuel?: number; // permanents : salaire fixe, ventilé sur les parcelles au prorata des heures pointées

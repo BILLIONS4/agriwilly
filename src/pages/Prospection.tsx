@@ -8,11 +8,11 @@ import { peut } from "@/lib/perm";
 import { aller } from "@/lib/router";
 import { fcfa, dateFr } from "@/lib/calc";
 import { telecharger } from "@/lib/telecharger";
-import { Dialog, Field, Vide, useToast } from "@/components/ui";
+import { BoutonAppel, DetailMetric, Dialog, Field, Tel, Vide, useToast, type DetailKpi } from "@/components/ui";
 import { CarteInteractive, centreDe, type Bulle, type Cadrage, type Marqueur, type Repere } from "@/components/carteInteractive";
 import {
   ETAPES, COULEURS_ETAPES, COULEUR_PERDU, CANAUX, SOURCES, CATEGORIES_PROSPECT, REGIONS, VILLES, ETATS_SUIVI,
-  etapeDe, converti, suivi, position, prospectsVisibles, indicateursProspection, prochaineRef, voitToute,
+  etapeDe, converti, qualifPositive, suivi, position, prospectsVisibles, indicateursProspection, prochaineRef, voitToute,
   type Prospect, type ActionCommerciale, type TypeAction,
 } from "@/lib/prospection";
 import type { Donnees } from "@/lib/types";
@@ -113,18 +113,22 @@ function Ensemble({ d, liste, ouvrir, nomU }: { d: Donnees; liste: Prospect[]; o
     .sort((a, b) => (b.s.retard ?? -1) - (a.s.retard ?? -1));
   const parCat = Object.keys(CATEGORIES_PROSPECT).map((c) => ({ c, l: liste.filter((p) => p.categorie === c) })).filter((x) => x.l.length).sort((a, b) => b.l.length - a.l.length);
   const maxCat = Math.max(1, ...parCat.map((x) => x.l.length));
-  const cartes: { label: string; valeur: string; detail: string; ton?: string }[] = [
-    { label: "Prospects identifiés", valeur: k.identifications.toLocaleString("fr-FR"), detail: `${k.perdus} perdu${k.perdus > 1 ? "s" : ""}` },
-    { label: "Contacts aboutis", valeur: k.aboutis.toLocaleString("fr-FR"), detail: `sur ${(k.contacts + k.relances).toLocaleString("fr-FR")} contacts et relances` },
-    { label: "Qualifications positives", valeur: k.qualifPos.toLocaleString("fr-FR"), detail: `${k.qualifNeg} négative${k.qualifNeg > 1 ? "s" : ""}` },
-    { label: "Conversions réalisées", valeur: k.conversions.toLocaleString("fr-FR"), detail: `${court(k.montant)} ${devise} signés`, ton: "bon" },
-    { label: "Potentiel en cours", valeur: court(k.potentiel), detail: `${devise} à aller chercher` },
+  const [det, setDet] = useState<(typeof cartes)[number] | null>(null);
+  const lienP = (p: Prospect) => <button type="button" className="font-semibold text-primary hover:underline text-left" onClick={() => { setDet(null); ouvrir(p.id); }}>{p.nom}</button>;
+  const telP = (p: Prospect) => (p.telephone ? <Tel n={p.telephone} /> : "—");
+  const cartes: { label: string; valeur: string; detail: string; ton?: string; liste: () => DetailKpi }[] = [
+    { label: "Prospects identifiés", liste: () => ({ colonnes: ["Prospect", "Catégorie", "Ville", "Interlocuteur", "Téléphone", "Commercial", "Identifié le", "Suivi"], vide: "Aucun prospect.", lignes: liste.map((p) => [lienP(p), p.categorie, p.ville, p.interlocuteur ?? "—", telP(p), nomU(p.commercialId), dateFr(p.identifieLe), <span className={`tag ${ETATS_SUIVI[suivi(p).etat].classe}`}>{suivi(p).texte}</span>]) }), valeur: k.identifications.toLocaleString("fr-FR"), detail: `${k.perdus} perdu${k.perdus > 1 ? "s" : ""}` },
+    { label: "Contacts aboutis", liste: () => ({ texte: "Contacts et relances où l'interlocuteur a été joint.", colonnes: ["Prospect", "Téléphone", "Date", "Type", "Canal", "Par", "Note"], vide: "Aucun contact abouti.", lignes: liste.flatMap((p) => p.actions.filter((a) => (a.type === "contact" || a.type === "relance") && a.abouti).map((a) => ({ p, a }))).sort((x, y) => (x.a.date < y.a.date ? 1 : -1)).map(({ p, a }) => [lienP(p), telP(p), dateFr(a.date), a.type === "contact" ? "Contact" : "Relance", a.canal ?? "—", nomU(a.par), a.note ?? "—"]) }), valeur: k.aboutis.toLocaleString("fr-FR"), detail: `sur ${(k.contacts + k.relances).toLocaleString("fr-FR")} contacts et relances` },
+    { label: "Qualifications positives", liste: () => ({ colonnes: ["Prospect", "Interlocuteur", "Téléphone", "Qualifié le", "Potentiel", "Note"], vide: "Aucune qualification positive.", lignes: liste.filter(qualifPositive).map((p) => { const a = p.actions.find((x) => x.type === "qualification" && x.issue === "positive")!; return [lienP(p), p.interlocuteur ?? "—", telP(p), dateFr(a.date), p.potentiel ? fcfa(p.potentiel) : "—", a.note ?? "—"]; }) }), valeur: k.qualifPos.toLocaleString("fr-FR"), detail: `${k.qualifNeg} négative${k.qualifNeg > 1 ? "s" : ""}` },
+    { label: "Conversions réalisées", liste: () => ({ colonnes: ["Client", "Interlocuteur", "Téléphone", "Converti le", "Par", "Première commande"], vide: "Aucune conversion.", lignes: liste.filter((p) => converti(p)).map((p) => [lienP(p), p.interlocuteur ?? "—", telP(p), dateFr(converti(p)!.date), nomU(converti(p)!.par), fcfa(converti(p)!.montant ?? 0)]), total: `Total signé ${fcfa(k.montant)}` }), valeur: k.conversions.toLocaleString("fr-FR"), detail: `${court(k.montant)} ${devise} signés`, ton: "bon" },
+    { label: "Potentiel en cours", liste: () => ({ texte: "Prospects encore ouverts et leur potentiel annuel estimé, du plus gros au plus petit.", colonnes: ["Prospect", "Catégorie", "Téléphone", "Étape", "Commercial", "Potentiel"], vide: "Aucun potentiel en cours.", lignes: liste.filter((p) => !converti(p) && !p.perdu && (p.potentiel ?? 0) > 0).sort((a, b) => (b.potentiel ?? 0) - (a.potentiel ?? 0)).map((p) => [lienP(p), p.categorie, telP(p), ETAPES[etapeDe(p)], nomU(p.commercialId), fcfa(p.potentiel ?? 0)]) }), valeur: court(k.potentiel), detail: `${devise} à aller chercher` },
   ];
   return (
     <div className="space-y-6">
       <div className="pros-kpis">
-        {cartes.map((c) => <div key={c.label} className="pros-kpi"><span className="pros-kpi-label">{c.label}</span><span className={`pros-kpi-valeur ${c.ton === "bon" ? "text-success" : ""}`}>{c.valeur}</span><span className="pros-kpi-detail">{c.detail}</span></div>)}
+        {cartes.map((c) => <button type="button" key={c.label} className="pros-kpi pros-kpi-cliquable" onClick={() => setDet(c)} aria-haspopup="dialog"><span className="pros-kpi-label">{c.label}</span><span className={`pros-kpi-valeur ${c.ton === "bon" ? "text-success" : ""}`}>{c.valeur}</span><span className="pros-kpi-detail">{c.detail}</span><span className="pros-kpi-voir">Voir le détail →</span></button>)}
       </div>
+      {det && <DetailMetric label={det.label} valeur={det.valeur} sous={det.detail} icone={Target} detail={det.liste()} fermer={() => setDet(null)} />}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <section className="panel p-5">
           <h2 className="text-base font-bold">Entonnoir de prospection</h2>
@@ -357,7 +361,7 @@ function FicheProspect({ p, fermer, nomU }: { p: Prospect; fermer: () => void; n
         <div className="flex flex-wrap items-center gap-2"><span className={`tag ${ETATS_SUIVI[s.etat].classe}`}>{ETATS_SUIVI[s.etat].nom}</span><span className="text-sm">{s.texte}</span></div>
         <dl className="pros-infos">
           <div><dt>Interlocuteur</dt><dd>{p.interlocuteur || "—"}</dd></div>
-          <div><dt>Téléphone</dt><dd>{tel ? <a className="font-semibold text-primary" href={`tel:${tel}`}>{p.telephone}</a> : "—"}{tel && <a className="ml-2 text-xs font-semibold text-primary" href={`https://wa.me/${tel.replace(/^\+/, "")}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}</dd></div>
+          <div><dt>Téléphone</dt><dd>{tel ? <BoutonAppel tel={p.telephone} nom={p.nom} prospectId={peutAgir ? p.id : undefined} className="font-semibold text-primary">{p.telephone}</BoutonAppel> : "—"}{tel && <a className="ml-2 text-xs font-semibold text-primary" href={`https://wa.me/${tel.replace(/^\+/, "")}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}</dd></div>
           <div><dt>Commercial</dt><dd>{nomU(p.commercialId)}</dd></div>
           <div><dt>Catégorie</dt><dd>{p.categorie}</dd></div>
           <div><dt>Source</dt><dd>{p.source ?? "—"}</dd></div>

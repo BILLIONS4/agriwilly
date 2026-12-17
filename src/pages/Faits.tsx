@@ -172,6 +172,7 @@ export function Analyses({ fait }: { fait: Fait }) {
   const v = voc(s);
   const vis = projets.map((p) => p.id);
   const nomP = (id: string) => d.projets.find((p) => p.id === id)?.nom ?? "";
+  const auteur = (id: string) => d.utilisateurs.find((u) => u.id === id)?.nom ?? "—";
   const nomU = (pid: string, uid: string) => d.projets.find((p) => p.id === pid)?.unites.find((u) => u.id === uid)?.nom ?? "";
   const entete = (titre: string, axes: string[], niveau: number, avecPoste = false) => (
     <div className="space-y-4">
@@ -209,10 +210,14 @@ export function Analyses({ fait }: { fait: Fait }) {
       <div className="space-y-6">
         {entete("Analyses des dépenses", axes, niveau, true)}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Metric label="Montant des dépenses validées" icone={Coins} valeur={fcfa(val.reduce((s2, x) => s2 + x.montant, 0))} sous={`${nb(val.length)} dépenses`} />
-          <Metric label="Montant en attente de validation" icone={Clock} ton="accent" ligne="line-2" valeur={fcfa(att.reduce((s2, x) => s2 + x.montant, 0))} sous={`${nb(att.length)} dépenses`} />
-          <Metric label="Montant payé en espèces" icone={Banknote} ton="chart-4" ligne="line-3" valeur={fcfa(esp.reduce((s2, x) => s2 + x.montant, 0))} sous={`${nb(esp.length)} dépenses validées`} />
-          <Metric label="Montant des dépenses rejetées" icone={Scale} ton="success" ligne="line-1" valeur={fcfa(rej.reduce((s2, x) => s2 + x.montant, 0))} sous={`${nb(rej.length)} dépenses`} />
+          <Metric label="Montant des dépenses validées" icone={Coins} valeur={fcfa(val.reduce((s2, x) => s2 + x.montant, 0))} sous={`${nb(val.length)} dépenses`}
+            detail={() => ({ colonnes: ["Dépense", "Date", v.Projet, v.Unite, "Poste", "Fournisseur", "Paiement", "Montant", "Saisie par"], lignes: [...val].sort((a, b) => b.montant - a.montant).map((x) => [x.libelle, dateFr(x.date), nomP(x.projetId), nomU(x.projetId, x.uniteId), POSTES[x.poste], x.fournisseur || "—", ({ especes: "Espèces", banque: "Banque", mobile_money: "Mobile money", cheque: "Chèque" } as Record<string, string>)[x.paiement] ?? x.paiement, fcfa(x.montant), auteur(x.auteurId)]), total: `Total ${fcfa(val.reduce((t, x) => t + x.montant, 0))}` })} />
+          <Metric label="Montant en attente de validation" icone={Clock} ton="accent" ligne="line-2" valeur={fcfa(att.reduce((s2, x) => s2 + x.montant, 0))} sous={`${nb(att.length)} dépenses`}
+            detail={() => ({ texte: "Dépenses saisies, en attente de validation, les plus anciennes d'abord.", colonnes: [...["Dépense", "Date", v.Projet, v.Unite, "Poste", "Fournisseur", "Paiement", "Montant", "Saisie par"], "Attente"], vide: "Aucune dépense en attente.", lignes: [...att].sort((a, b) => (a.date < b.date ? -1 : 1)).map((x) => [...[x.libelle, dateFr(x.date), nomP(x.projetId), nomU(x.projetId, x.uniteId), POSTES[x.poste], x.fournisseur || "—", ({ especes: "Espèces", banque: "Banque", mobile_money: "Mobile money", cheque: "Chèque" } as Record<string, string>)[x.paiement] ?? x.paiement, fcfa(x.montant), auteur(x.auteurId)], `${jours(x.date, aujourdhui())} j`]) })} />
+          <Metric label="Montant payé en espèces" icone={Banknote} ton="chart-4" ligne="line-3" valeur={fcfa(esp.reduce((s2, x) => s2 + x.montant, 0))} sous={`${nb(esp.length)} dépenses validées`}
+            detail={() => ({ texte: "Dépenses validées réglées en espèces : à rapprocher de la caisse.", colonnes: ["Dépense", "Date", v.Projet, v.Unite, "Poste", "Fournisseur", "Paiement", "Montant", "Saisie par"], vide: "Aucune dépense en espèces.", lignes: [...esp].sort((a, b) => b.montant - a.montant).map((x) => [x.libelle, dateFr(x.date), nomP(x.projetId), nomU(x.projetId, x.uniteId), POSTES[x.poste], x.fournisseur || "—", ({ especes: "Espèces", banque: "Banque", mobile_money: "Mobile money", cheque: "Chèque" } as Record<string, string>)[x.paiement] ?? x.paiement, fcfa(x.montant), auteur(x.auteurId)]) })} />
+          <Metric label="Montant des dépenses rejetées" icone={Scale} ton="success" ligne="line-1" valeur={fcfa(rej.reduce((s2, x) => s2 + x.montant, 0))} sous={`${nb(rej.length)} dépenses`}
+            detail={() => ({ colonnes: ["Dépense", "Date", v.Projet, "Montant", "Saisie par", "Motif du rejet"], vide: "Aucune dépense rejetée.", lignes: rej.map((x) => [x.libelle, dateFr(x.date), nomP(x.projetId), fcfa(x.montant), auteur(x.auteurId), x.motifRejet ?? "—"]) })} />
         </div>
         {axe > 0 && (
           <Panel titre={`Répartition ${axes[axe].toLowerCase()}`}>
@@ -318,10 +323,14 @@ export function Analyses({ fait }: { fait: Fait }) {
       <div className="space-y-6">
         {entete(s === "BTP" ? "Analyses des décomptes et encaissements" : "Analyses des ventes et encaissements", axes, 1)}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Metric label={s === "BTP" ? "Montant facturé" : "Montant vendu"} icone={Coins} valeur={fcfa(base.reduce((s2, r) => s2 + r.montant, 0))} sous={`${nb(base.length)} ${s === "BTP" ? "factures" : "ventes"}`} />
-          <Metric label="Montant encaissé" icone={Coins} ton="success" ligne="line-1" valeur={fcfa(base.reduce((s2, r) => s2 + r.encaisse, 0))} />
-          <Metric label="Montant restant dû" icone={Scale} ton="accent" ligne="line-2" valeur={fcfa(base.reduce((s2, r) => s2 + reste(r), 0))} />
-          <Metric label="Montant échu non encaissé" icone={Clock} ton="chart-4" ligne="line-3" valeur={<span className={echues.length ? "text-destructive" : ""}>{fcfa(echues.reduce((s2, r) => s2 + reste(r), 0))}</span>} sous={`${nb(echues.length)} ${s === "BTP" ? "factures" : "ventes"}`} />
+          <Metric label={s === "BTP" ? "Montant facturé" : "Montant vendu"} icone={Coins} valeur={fcfa(base.reduce((s2, r) => s2 + r.montant, 0))} sous={`${nb(base.length)} ${s === "BTP" ? "factures" : "ventes"}`}
+            detail={() => ({ colonnes: ["Libellé", "Client", v.Projet, "Date", "Échéance", "Montant", "Encaissé", "Reste dû"], lignes: base.map((r) => [r.libelle, d.projets.find((p) => p.id === r.projetId)?.client || "—", nomP(r.projetId), dateFr(r.date), r.echeance ? dateFr(r.echeance) : "—", fcfa(r.montant), fcfa(r.encaisse), fcfa(reste(r))]) })} />
+          <Metric label="Montant encaissé" icone={Coins} ton="success" ligne="line-1" valeur={fcfa(base.reduce((s2, r) => s2 + r.encaisse, 0))}
+            detail={() => ({ colonnes: ["Libellé", "Client", v.Projet, "Date", "Échéance", "Montant", "Encaissé", "Reste dû"], vide: "Rien d'encaissé sur la période.", lignes: base.filter((r) => r.encaisse > 0).map((r) => [r.libelle, d.projets.find((p) => p.id === r.projetId)?.client || "—", nomP(r.projetId), dateFr(r.date), r.echeance ? dateFr(r.echeance) : "—", fcfa(r.montant), fcfa(r.encaisse), fcfa(reste(r))]) })} />
+          <Metric label="Montant restant dû" icone={Scale} ton="accent" ligne="line-2" valeur={fcfa(base.reduce((s2, r) => s2 + reste(r), 0))}
+            detail={() => ({ colonnes: ["Libellé", "Client", v.Projet, "Date", "Échéance", "Montant", "Encaissé", "Reste dû"], vide: "Tout est encaissé.", lignes: base.filter((r) => reste(r) > 0).sort((a, b) => reste(b) - reste(a)).map((r) => [r.libelle, d.projets.find((p) => p.id === r.projetId)?.client || "—", nomP(r.projetId), dateFr(r.date), r.echeance ? dateFr(r.echeance) : "—", fcfa(r.montant), fcfa(r.encaisse), fcfa(reste(r))]) })} />
+          <Metric label="Montant échu non encaissé" icone={Clock} ton="chart-4" ligne="line-3" valeur={<span className={echues.length ? "text-destructive" : ""}>{fcfa(echues.reduce((s2, r) => s2 + reste(r), 0))}</span>} sous={`${nb(echues.length)} ${s === "BTP" ? "factures" : "ventes"}`}
+            detail={() => ({ texte: "Échéance dépassée, montant pas encore encaissé : à relancer.", colonnes: [...["Libellé", "Client", v.Projet, "Date", "Échéance", "Montant", "Encaissé", "Reste dû"], "Retard"], vide: "Aucune créance échue.", lignes: [...echues].sort((a, b) => ((a.echeance ?? "") < (b.echeance ?? "") ? -1 : 1)).map((r) => [...[r.libelle, d.projets.find((p) => p.id === r.projetId)?.client || "—", nomP(r.projetId), dateFr(r.date), r.echeance ? dateFr(r.echeance) : "—", fcfa(r.montant), fcfa(r.encaisse), fcfa(reste(r))], <b className="text-destructive">{jours(r.echeance!, aujourdhui())} j</b>]) })} />
         </div>
         {axe === 0 ? (
           <Bloc titre="Délais de paiement des clients" icone={Clock}>
@@ -358,10 +367,14 @@ export function Analyses({ fait }: { fait: Fait }) {
     <div className="space-y-6">
       {entete("Analyses des récoltes et des pertes", axes, 2)}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Quantité récoltée" icone={Coins} valeur={kg(lignes.reduce((s2, x) => s2 + x.rec, 0))} sous={`Production prévue ${kg(lignes.reduce((s2, x) => s2 + x.prevu, 0))}`} />
-        <Metric label="Quantité perdue" icone={Scale} ton="accent" ligne="line-2" valeur={<span className={pertes.length ? "text-destructive" : ""}>{kg(lignes.reduce((s2, x) => s2 + x.per, 0))}</span>} />
-        <Metric label="Quantité vendue" icone={Coins} ton="success" ligne="line-1" valeur={kg(vendu)} />
-        <Metric label={`Nombre de ${v.unites.toLowerCase()} récoltées`} icone={Hash} ton="chart-4" ligne="line-3" valeur={nb(recoltees.length)} sous={`sur ${nb(lignes.length)}`} />
+        <Metric label="Quantité récoltée" icone={Coins} valeur={kg(lignes.reduce((s2, x) => s2 + x.rec, 0))} sous={`Production prévue ${kg(lignes.reduce((s2, x) => s2 + x.prevu, 0))}`}
+          detail={() => ({ colonnes: [v.Unite, v.Projet, "Production prévue", "Récolté", "Pertes"], lignes: lignes.map((x) => [x.u.nom, x.p.nom, kg(x.prevu), kg(x.rec), kg(x.per)]) })} />
+        <Metric label="Quantité perdue" icone={Scale} ton="accent" ligne="line-2" valeur={<span className={pertes.length ? "text-destructive" : ""}>{kg(lignes.reduce((s2, x) => s2 + x.per, 0))}</span>}
+          detail={() => ({ texte: "Pertes déclarées par parcelle, les plus lourdes d'abord.", colonnes: [v.Unite, v.Projet, "Production prévue", "Récolté", "Pertes"], vide: "Aucune perte déclarée.", lignes: lignes.filter((x) => x.per > 0).sort((a, b) => b.per - a.per).map((x) => [x.u.nom, x.p.nom, kg(x.prevu), kg(x.rec), <b className="text-destructive">{kg(x.per)}</b>]) })} />
+        <Metric label="Quantité vendue" icone={Coins} ton="success" ligne="line-1" valeur={kg(vendu)}
+          detail={() => ({ colonnes: ["Vente", "Client", v.Projet, "Date", "Quantité", "Montant"], vide: "Aucune vente sur la période.", lignes: d.recettes.filter((r) => vis.includes(r.projetId) && (!c.projetId || r.projetId === c.projetId) && dans(r.date) && (r.quantiteKg ?? 0) > 0).map((r) => [r.libelle, d.projets.find((p) => p.id === r.projetId)?.client || "—", d.projets.find((p) => p.id === r.projetId)?.nom ?? "", dateFr(r.date), kg(r.quantiteKg ?? 0), fcfa(r.montant)]) })} />
+        <Metric label={`Nombre de ${v.unites.toLowerCase()} récoltées`} icone={Hash} ton="chart-4" ligne="line-3" valeur={nb(recoltees.length)} sous={`sur ${nb(lignes.length)}`}
+          detail={() => ({ colonnes: [v.Unite, v.Projet, "Production prévue", "Récolté", "Pertes"], vide: "Aucune récolte pour l'instant.", lignes: recoltees.map((x) => [x.u.nom, x.p.nom, kg(x.prevu), kg(x.rec), kg(x.per)]) })} />
       </div>
       {axe === 0 ? (
         <Panel titre={`Par ${v.unite}`}>

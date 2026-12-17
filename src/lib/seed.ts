@@ -168,7 +168,7 @@ export function donneesDemo(secteur: Secteur): Donnees {
       { id: id("r"), projetId: "P5", type: "avance", libelle: "Avance de démarrage (15 %)", montant: 4_200_000, encaisse: 4_200_000, date: "2026-09-02", auteurId: "u2" },
       { id: id("r"), projetId: "P5", type: "decompte", libelle: "Décompte n° 1", montant: 7_500_000, encaisse: 7_500_000, date: "2026-11-10", echeance: "2026-12-10", auteurId: "u2" },
     ];
-    entreprise = { id: "E-BTP", secteur: "BTP", nom: "Bâtir Plus SARL", ville: "Yaoundé", devise: "F CFA", seuilDoubleValidation: 1_000_000, seuilEcartOrange: 5, seuilEcartRouge: 10, seuilIpcRouge: 0.9, licence: { secteur: "BTP", utilisateursMax: 10, fin: "2027-12-31", cle: CLES_DEMO.BTP } };
+    entreprise = { id: "E-BTP", secteur: "BTP", nom: "Bâtir Plus SARL", ville: "Yaoundé", devise: "F CFA", seuilDoubleValidation: 1_000_000, seuilEcartOrange: 5, seuilEcartRouge: 10, seuilIpcRouge: 0.9, licence: { secteur: "BTP", utilisateursMax: 25, fin: "2027-12-31", cle: CLES_DEMO.BTP } };
     utilisateurs = UTILISATEURS_DEMO.BTP.map((u) => ({ ...u }));
     journal = [
       { id: id("j"), le: "2026-12-07T09:40:00", par: "u3", action: "Avancement déclaré", objet: "Villa R+1", detail: "Charpente et toiture : 35 %" },
@@ -211,7 +211,7 @@ export function donneesDemo(secteur: Secteur): Donnees {
     passe("P7", "Haricot – campagne 2025 A", "Grossistes du marché Mfoundi", "2025-03-15", "2025-06-30", 700, [["Parcelle Nord", "Haricot", 2, 1000, 1_000_000], ["Parcelle Sud", "Haricot", 1, 1000, 500_000]], "u7", [[1900, 60], [1050, 40]]);
     passe("P8", "Arachide – campagne 2025 B", "Marché de Mbankomo", "2025-08-20", "2025-12-20", 600, [["Parcelle A", "Arachide", 3, 1200, 1_350_000], ["Parcelle B", "Arachide", 2, 1200, 900_000]], "u4", [[3300, 120], [2050, 80]]);
     passe("P9", "Maïs – campagne 2026 A", "Coopérative de Mbankomo", "2026-02-15", "2026-06-25", 280, [["Parcelle 1", "Maïs", 1.5, 3200, 1_000_000]], "u4", [[4500, 200]]);
-    entreprise = { id: "E-AGR", secteur: "AGRI", nom: "Ferme Les Collines SARL", ville: "Mbankomo", devise: "F CFA", telephone: "+237 690 12 34 56", filiere: { ...construireFiliere("Cultures vivrières & maraîchage", "vivrier"), unites: ["ha", "kg", "sacs", "tonnes", "cageots"] }, seuilDoubleValidation: 500_000, seuilEcartOrange: 5, seuilEcartRouge: 10, seuilIpcRouge: 0.9, licence: { secteur: "AGRI", utilisateursMax: 10, fin: "2027-12-31", cle: CLES_DEMO.AGRI } };
+    entreprise = { id: "E-AGR", secteur: "AGRI", nom: "Ferme Les Collines SARL", ville: "Mbankomo", devise: "F CFA", telephone: "+237 690 12 34 56", filiere: { ...construireFiliere("Cultures vivrières & maraîchage", "vivrier"), unites: ["ha", "kg", "sacs", "tonnes", "cageots"] }, seuilDoubleValidation: 500_000, seuilEcartOrange: 5, seuilEcartRouge: 10, seuilIpcRouge: 0.9, licence: { secteur: "AGRI", utilisateursMax: 25, fin: "2027-12-31", cle: CLES_DEMO.AGRI } };
     utilisateurs = UTILISATEURS_DEMO.AGRI.map((u) => ({ ...u }));
     journal = [
       { id: id("j"), le: "2026-12-05T18:10:00", par: "u2", action: "Avancement validé", objet: "Tomate – saison sèche", detail: "Récolte en cours : 7,5 t, pertes 2,3 t" },
@@ -487,7 +487,7 @@ export const UTILISATEURS_DEMO: Record<Secteur, Donnees["utilisateurs"]> = {
 };
 export const CODES_DEMO: Record<string, string> = new Proxy({}, { get: () => CODE_DEMO });
 /** Révision des démonstrations : une démo enregistrée sur l'appareil avec une révision plus ancienne est rechargée à neuf */
-export const DEMO_REV = 8; // 8 : prospection commerciale (commerciaux et prospects)
+export const DEMO_REV = 9; // 8 : prospection commerciale ; 9 : licence de démonstration portée à 25 utilisateurs (création de profils avec photo)
 
 // ═══════════ Achats, fournisseurs et stock de démonstration ═══════════
 import type { Achat, Fournisseur, Reglement, Paiement } from "./types";

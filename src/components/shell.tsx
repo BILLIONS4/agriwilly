@@ -8,12 +8,14 @@ import { PiedDePage } from "./legal";
 import { ActivationCle } from "./licence";
 import { INACTIVITE_MIN } from "@/lib/securite";
 import { LogoEntreprise } from "./style";
+import { Avatar, ChoixPhotoProfil } from "./avatar";
+import { CompteRenduAppel } from "./compteRenduAppel";
 import { useStyleEntreprise } from "@/lib/style";
 import { useStore } from "@/lib/store";
 import { peut, ROLES, accueilRole, roleLimite, peutPresenter } from "@/lib/perm";
 import { alertes, aujourdhui, dateFr, regles } from "@/lib/calc";
 import { restantsHebdo, semaine } from "@/lib/semaine";
-import { aller, retour } from "@/lib/router";
+import { aller, retour, useCoucheRetour } from "@/lib/router";
 import { voc } from "@/lib/vocab";
 import { PERIODES, usePeriode, type Periode } from "@/lib/periode";
 import { Assistant } from "./assistant";
@@ -24,9 +26,12 @@ const ModePresentation = lazy(() => import("./presentation").then((m) => ({ defa
 type Lien = { to: string; label: string; icon: React.ComponentType<{ size?: number }>; sous?: { to: string; label: string }[] };
 
 export function Shell({ route, children }: { route: string; children: ReactNode }) {
-  const { d, moi, enLigne, lectureSeule, deconnecter, activerCle } = useStore();
+  const { d, moi, enLigne, lectureSeule, deconnecter, activerCle, photoUtilisateur } = useStore();
   const { periode, setPeriode } = usePeriode();
+  const [profil, setProfil] = useState<{ photo?: string } | null>(null);
+  const [errProfil, setErrProfil] = useState("");
   const [ouvert, setOuvert] = useState(false);
+  useCoucheRetour(ouvert, () => setOuvert(false)); // le retour du téléphone referme le menu
   const [notif, setNotif] = useState(false);
   const zoneNotif = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -167,13 +172,16 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
   return (
     <div className="app-shell min-h-screen">
       <aside className={`app-sidebar no-print ${ouvert ? "is-open" : ""}`}>
-        <div className="mx-5 mb-5 mt-6 flex items-start gap-3 rounded-md border bg-background px-3 py-3">
-          <LogoEntreprise style={d.entreprise.style} nom={d.entreprise.nom} />
-          <div className="min-w-0">
-            <p className="text-xs font-semibold leading-snug">{moi.nom}</p>
-            <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{ROLES[r]} · {d.entreprise.nom}</p>
-            <p className="mt-1.5"><span className="tag">Profil {v.espace}</span></p>
-          </div>
+        <div className="mx-5 mb-5 mt-6 rounded-md border bg-background px-3 py-3">
+          <button type="button" className="carte-moi-bouton" onClick={() => { setErrProfil(""); setProfil({ photo: moi.photo }); }} disabled={lectureSeule} title={moi.photo ? "Changer ma photo de profil" : "Ajouter ma photo de profil"}>
+            <span className="carte-moi"><Avatar nom={moi.nom} photo={moi.photo} className="carte-moi-avatar" /><span className="carte-moi-logo"><LogoEntreprise style={d.entreprise.style} nom={d.entreprise.nom} taille={20} /></span></span>
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold leading-snug">{moi.nom}</span>
+              <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">{ROLES[r]} · {d.entreprise.nom}</span>
+              {!moi.photo && !lectureSeule && <span className="carte-moi-photo mt-1 block">+ Ajouter ma photo</span>}
+            </span>
+          </button>
+          <p className="mt-2"><span className="tag">Profil {v.espace}</span></p>
         </div>
         <nav className="flex-1 overflow-y-auto px-4 pb-4">
           {groupes.filter((g) => g.liens.length).map((g) => (
@@ -247,12 +255,23 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
                 </div>
               )}
             </div>
-            <span className="hidden sm:block"><span className="avatar-initials" title={`${moi.nom} · ${ROLES[r]}`}>{moi.nom.split(" ").map((m) => m[0]).slice(0, 2).join("")}</span></span>
+            <button type="button" className="hidden rounded-full sm:block" onClick={() => { setErrProfil(""); setProfil({ photo: moi.photo }); }} disabled={lectureSeule} aria-label="Mon profil"><Avatar nom={moi.nom} photo={moi.photo} titre={`${moi.nom} · ${ROLES[r]}`} /></button>
             {peut.saisir(r) && !lectureSeule && route !== "/app/terrain" && <a href="#/app/terrain" className="btn btn-primary btn-sm max-sm:hidden"><Plus />Saisir</a>}
           </div>
         </header>
         <main ref={mainRef} className="mx-auto w-full max-w-[1600px] flex-1 p-5 md:p-9">{children}</main>
         <PiedDePage />
+        <CompteRenduAppel />
+        <Dialog ouvert={!!profil} fermer={() => setProfil(null)} titre="Mon profil" sousTitre={`${moi.nom} · ${ROLES[r]} · ${d.entreprise.nom}`}
+          pied={<><button className="btn btn-outline" onClick={() => setProfil(null)}>Annuler</button><button className="btn btn-primary" onClick={() => {
+            if (!profil) return;
+            const m = photoUtilisateur(moi.id, profil.photo);
+            if (m) { setErrProfil(m); return; }
+            setProfil(null); toast("Photo de profil enregistrée.");
+          }}>Enregistrer</button></>}>
+          {profil && <ChoixPhotoProfil nom={moi.nom} photo={profil.photo} changer={(p) => { setErrProfil(""); setProfil({ photo: p }); }} />}
+          {errProfil && <p className="mt-3 text-sm font-semibold text-destructive">{errProfil}</p>}
+        </Dialog>
         {peutPresenter(r) && presenter && <Suspense fallback={null}><ModePresentation ouvert={presenter} fermer={() => setPresenter(false)} /></Suspense>}
         <Assistant />
         <Dialog ouvert={aideClavier} fermer={() => setAideClavier(false)} icone={Keyboard} titre="Raccourcis clavier" sousTitre="Pour aller plus vite sur ordinateur." pied={<button className="btn btn-primary" onClick={() => setAideClavier(false)}>Fermer</button>}>

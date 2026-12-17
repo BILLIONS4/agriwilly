@@ -81,6 +81,8 @@ interface Ctx {
   basculerUtilisateur: (id: string) => void;
   /** Le DG change le rôle, la fonction ou les projets d'un utilisateur (tracé avec l'avant / après) */
   modifierUtilisateur: (id: string, champs: Partial<Pick<Utilisateur, "role" | "fonction" | "projets">>) => string | null;
+  /** Photo de profil : le DG pour tout le monde, chacun pour lui-même */
+  photoUtilisateur: (id: string, photo: string | undefined) => string | null;
   reinitialiser: () => void;
   /** Vérifie le code d'un utilisateur sans ouvrir de session (confirmation d'une action grave) */
   verifierCodeDe: (userId: string, code: string) => Promise<boolean>;
@@ -325,6 +327,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const apres = `${nomRole(n.role, d.entreprise.secteur)} · ${n.fonction} · projets : ${projetsTxt(n.projets)}`;
         if (avant === apres) return null;
         ecrire("Rôle modifié", u0.nom, "Rôle, fonction ou projets attribués par le DG", (s) => ({ ...s, utilisateurs: s.utilisateurs.map((x) => (x.id === id ? n : x)) }), { avant, apres });
+        return null;
+      },
+      photoUtilisateur(id, photo) {
+        const u0 = d?.utilisateurs.find((x) => x.id === id);
+        if (!d || !moi || !u0) return "Utilisateur introuvable.";
+        if (moi.role !== "dg" && moi.id !== id) return "Seul le directeur général change la photo des autres utilisateurs.";
+        if (photo && (!photo.startsWith("data:image/") || photo.length > 400_000)) return "Photo trop lourde ou illisible.";
+        if ((u0.photo ?? "") === (photo ?? "")) return null;
+        const action = !u0.photo ? "Photo de profil ajoutée" : photo ? "Photo de profil changée" : "Photo de profil retirée";
+        // l'image n'entre jamais dans le journal : seulement « avec » ou « sans » photo
+        ecrire(action, u0.nom, moi.id === id ? "Par l'utilisateur lui-même" : "Par le directeur général", (s) => ({ ...s, utilisateurs: s.utilisateurs.map((x) => (x.id === id ? { ...x, photo } : x)) }),
+          { avant: u0.photo ? "Avec photo" : "Sans photo", apres: photo ? "Avec photo" : "Sans photo" });
         return null;
       },
       async ajouterUtilisateur({ code, ...u }) {

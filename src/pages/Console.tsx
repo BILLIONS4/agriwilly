@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, BadgeCheck, Ban, CalendarClock, Copy, CreditCard, FileClock, HardHat, KeyRound, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, Plus, Play, Search, ShieldCheck, Sprout, Tags, TrendingUp, Users, Wallet, Trash2, FileSpreadsheet, FileArchive, Check } from "lucide-react";
-import { Dialog, Field, Metric, Panel, Vide, useToast, envoyer, formulaire } from "@/components/ui";
+import { Dialog, Field, Metric, Panel, Tel, Vide, useToast, envoyer, formulaire } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { classeurExcel, archiveCsv } from "@/lib/export";
 import { telecharger } from "@/lib/telecharger";
@@ -173,10 +173,14 @@ function TableauConsole({ c, admin, ouvrir, encaisser }: { c: ReturnType<typeof 
     <>
       <div><p className="eyebrow">Console Yapithe · {dateFr(aujourdhui())}</p><h1 className="mt-2 text-2xl font-bold md:text-3xl">Où en sont les abonnements</h1></div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Revenu mensuel récurrent" icone={TrendingUp} valeur={fcfa(mrr)} sous={`${nb(payants.length)} abonnements payants`} />
-        <Metric label={`Encaissé en ${annee}`} icone={Wallet} ton="success" ligne="line-1" valeur={fcfa(encaisseAnnee)} sous={`${nb(paiements.filter((p) => p.date.startsWith(annee)).length)} paiements`} />
-        <Metric label="Essais en cours" icone={Play} ton="accent" ligne="line-2" valeur={nb(essais.length)} sous={`${JOURS_ESSAI} jours pour convaincre`} />
-        <Metric label="À relancer" icone={CalendarClock} ton="chart-4" ligne="line-3" valeur={<span className={relancer.length ? "text-destructive" : ""}>{nb(relancer.length)}</span>} sous="Échéance proche, grâce ou expiré" />
+        <Metric label="Revenu mensuel récurrent" icone={TrendingUp} valeur={fcfa(mrr)} sous={`${nb(payants.length)} abonnements payants`}
+          detail={() => ({ colonnes: [...["Entreprise", "Contact", "Téléphone", "Ville", "Formule", "Fin", "État"], "Par mois"], vide: "Aucun abonnement payant.", lignes: payants.map((x) => [...((x: { a: Abonnement; e: Etat }) => [x.a.entreprise, x.a.contact, <Tel n={x.a.telephone} />, x.a.ville, formules.find((f) => f.id === x.a.formule)?.nom ?? x.a.formule, dateFr(x.a.fin), <span className={`tag ${ETATS[x.e][1]}`}>{ETATS[x.e][0]}</span>])(x), fcfa(prix(x.a.formule))]), total: `Total ${fcfa(mrr)} par mois` })} />
+        <Metric label={`Encaissé en ${annee}`} icone={Wallet} ton="success" ligne="line-1" valeur={fcfa(encaisseAnnee)} sous={`${nb(paiements.filter((p) => p.date.startsWith(annee)).length)} paiements`}
+          detail={() => ({ colonnes: ["Date", "Entreprise", "Moyen", "Référence", "Mois payés", "Montant"], vide: "Aucun paiement cette année.", lignes: paiements.filter((p) => p.date.startsWith(annee)).sort((a, b) => (a.date < b.date ? 1 : -1)).map((p) => [dateFr(p.date), ab.find((a) => a.id === p.aboId)?.entreprise ?? "—", MOYENS[p.moyen], p.reference || "—", String(p.mois), fcfa(p.montant)]) })} />
+        <Metric label="Essais en cours" icone={Play} ton="accent" ligne="line-2" valeur={nb(essais.length)} sous={`${JOURS_ESSAI} jours pour convaincre`}
+          detail={() => ({ colonnes: [...["Entreprise", "Contact", "Téléphone", "Ville", "Formule", "Fin", "État"], "Jours restants"], vide: "Aucun essai en cours.", lignes: essais.map((x) => [...((x: { a: Abonnement; e: Etat }) => [x.a.entreprise, x.a.contact, <Tel n={x.a.telephone} />, x.a.ville, formules.find((f) => f.id === x.a.formule)?.nom ?? x.a.formule, dateFr(x.a.fin), <span className={`tag ${ETATS[x.e][1]}`}>{ETATS[x.e][0]}</span>])(x), `${joursAvant(x.a.fin)} j`]) })} />
+        <Metric label="À relancer" icone={CalendarClock} ton="chart-4" ligne="line-3" valeur={<span className={relancer.length ? "text-destructive" : ""}>{nb(relancer.length)}</span>} sous="Échéance proche, grâce ou expiré"
+          detail={() => ({ texte: "Abonnements à relancer, échéance la plus proche d'abord.", colonnes: ["Entreprise", "Contact", "Téléphone", "Ville", "Formule", "Fin", "État"], vide: "Personne à relancer.", lignes: relancer.map((x: { a: Abonnement; e: Etat }) => [x.a.entreprise, x.a.contact, <Tel n={x.a.telephone} />, x.a.ville, formules.find((f) => f.id === x.a.formule)?.nom ?? x.a.formule, dateFr(x.a.fin), <span className={`tag ${ETATS[x.e][1]}`}>{ETATS[x.e][0]}</span>]) })} />
       </div>
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <Panel titre="À relancer en priorité" action={<button className="btn btn-ghost btn-sm" onClick={() => ouvrir("abonnements")}>Tous les abonnements<ArrowRight /></button>}>
@@ -311,7 +315,7 @@ function ListePaiements({ c }: { c: ReturnType<typeof useConsole> }) {
   return (
     <>
       <div><p className="eyebrow">Console Yapithe</p><h1 className="mt-2 text-2xl font-bold md:text-3xl">Paiements reçus</h1></div>
-      {parMoyen.length > 0 && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{parMoyen.map(({ m, v }) => <Metric key={m} label={MOYENS[m]} icone={Wallet} valeur={fcfa(v)} sous={`${Math.round((v / total) * 100)} % des encaissements`} />)}</div>}
+      {parMoyen.length > 0 && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{parMoyen.map(({ m, v }) => <Metric key={m} label={MOYENS[m]} icone={Wallet} valeur={fcfa(v)} sous={`${Math.round((v / total) * 100)} % des encaissements`} detail={() => ({ colonnes: ["Date", "Entreprise", "Référence", "Montant"], lignes: paiements.filter((p) => p.moyen === m).sort((a, b) => (a.date < b.date ? 1 : -1)).map((p) => [dateFr(p.date), abonnements.find((a) => a.id === p.aboId)?.entreprise ?? "—", p.reference || "—", fcfa(p.montant)]) })} />)}</div>}
       <Panel titre={`${nb(paiements.length)} paiements · ${fcfa(total)}`}>
         {paiements.length === 0 ? <Vide titre="Aucun paiement" texte="Utilisez « Encaisser » sur un abonnement pour enregistrer un paiement et prolonger la licence." /> : (
           <div className="scroll-x"><table className="data-table min-w-[860px]"><thead><tr><th>Date</th><th>Entreprise</th><th>Moyen</th><th>Référence</th><th>Durée</th><th>Montant</th></tr></thead><tbody>

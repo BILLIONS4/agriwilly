@@ -1,6 +1,7 @@
 import { ReglagesFiliere } from "@/components/filiere";
+import { ChoixPhotoProfil, Avatar } from "@/components/avatar";
 import { useState } from "react";
-import { Download, UserPlus, UserCog, KeyRound, Building2, SlidersHorizontal, RotateCcw, ShieldCheck, Lock, Palette, EyeOff, BellRing, FileSpreadsheet, FileArchive, Trash2, Upload } from "lucide-react";
+import { Camera, Download, UserPlus, UserCog, KeyRound, Building2, SlidersHorizontal, RotateCcw, ShieldCheck, Lock, Palette, EyeOff, BellRing, FileSpreadsheet, FileArchive, Trash2, Upload } from "lucide-react";
 import { ImportDonnees } from "@/components/importDonnees";
 import { SuppressionEntreprise } from "@/components/suppression";
 import { classeurExcel, archiveCsv } from "@/lib/export";
@@ -73,13 +74,15 @@ function SeuilFixe({ label, valeur }: { label: string; valeur: string }) {
 }
 
 export function Parametres() {
-  const { d, moi, lectureSeule, majEntreprise, ajouterUtilisateur, basculerUtilisateur, reinitialiser, changerCode, modifierUtilisateur } = useStore();
+  const { d, moi, lectureSeule, majEntreprise, ajouterUtilisateur, basculerUtilisateur, reinitialiser, changerCode, modifierUtilisateur, photoUtilisateur } = useStore();
+  const [photoDe, setPhotoDe] = useState<{ id: string; photo?: string } | null>(null);
+  const [errPhoto, setErrPhoto] = useState("");
   const [edit, setEdit] = useState<{ id: string; role: Role; fonction: string; projets: string[] } | null>(null);
   const [errEdit, setErrEdit] = useState("");
   const toast = useToast();
   const [nouv, setNouv] = useState(false);
   const [reset, setReset] = useState(false);
-  const [u, setU] = useState({ nom: "", fonction: "", role: "chef_terrain" as Role, code: "", projets: [] as string[] });
+  const [u, setU] = useState({ nom: "", fonction: "", role: "chef_terrain" as Role, code: "", projets: [] as string[], photo: undefined as string | undefined });
   const [err, setErr] = useState("");
   const [style, setStyle] = useState<StyleEntreprise | null>(null);
   const [codeDe, setCodeDe] = useState<string | null>(null);
@@ -104,9 +107,9 @@ export function Parametres() {
     if (!u.nom.trim()) return setErr("Le nom est obligatoire.");
     const pb = problemeCode(u.code);
     if (pb) return setErr(pb);
-    const m = await ajouterUtilisateur({ nom: u.nom, fonction: u.fonction || ROLES[u.role], role: u.role, code: u.code, projets: roleLimite(u.role) ? u.projets : "tous" });
+    const m = await ajouterUtilisateur({ nom: u.nom, fonction: u.fonction || ROLES[u.role], role: u.role, code: u.code, projets: roleLimite(u.role) ? u.projets : "tous", ...(u.photo ? { photo: u.photo } : {}) });
     if (m) return setErr(m);
-    setNouv(false); setU({ nom: "", fonction: "", role: "chef_terrain", code: "", projets: [] }); setErr(""); toast("Utilisateur créé.");
+    setNouv(false); setU({ nom: "", fonction: "", role: "chef_terrain", code: "", projets: [], photo: undefined }); setErr(""); toast("Utilisateur créé.");
   };
   return (
     <div className="space-y-6 page-enter">
@@ -167,7 +170,12 @@ export function Parametres() {
         <div className="scroll-x"><table className="data-table min-w-[720px]"><thead><tr><th>Nom</th><th>Rôle</th><th>Projets</th><th>Accès</th></tr></thead><tbody>
           {d.utilisateurs.map((x) => (
             <tr key={x.id} className={x.actif ? "" : "opacity-50"}>
-              <td><p className="font-semibold">{x.nom}</p><p className="text-xs text-muted-foreground">{x.fonction}</p></td>
+              <td><div className="flex items-center gap-3">
+                {(dg || x.id === moi.id) && !lectureSeule && x.actif
+                  ? <button type="button" className="users-avatar-bouton" onClick={() => { setErrPhoto(""); setPhotoDe({ id: x.id, photo: x.photo }); }} title={x.photo ? "Changer la photo" : "Ajouter une photo"} aria-label={`Photo de profil de ${x.nom}`}><Avatar nom={x.nom} photo={x.photo} className="users-avatar" /></button>
+                  : <Avatar nom={x.nom} photo={x.photo} className="users-avatar" />}
+                <div className="min-w-0"><p className="font-semibold">{x.nom}</p><p className="text-xs text-muted-foreground">{x.fonction}</p></div>
+              </div></td>
               <td className="text-sm">{ROLES[x.role]}</td>
               <td className="text-sm">{x.projets === "tous" ? "Tous" : x.projets.map((id) => d.projets.find((p) => p.id === id)?.nom).filter(Boolean).join(", ") || "Aucun"}</td>
               <td><div className="flex flex-wrap justify-end gap-2">{(dg || x.id === moi.id) && !lectureSeule && x.actif && <button className="btn btn-ghost btn-sm" onClick={() => { setCodeDe(x.id); setNouveauCode(""); setErrCode(""); }}><KeyRound />{x.id === moi.id ? "Changer mon code" : "Nouveau code"}</button>}{dg && x.actif && <button className="btn btn-ghost btn-sm" onClick={() => { setEdit({ id: x.id, role: x.role, fonction: x.fonction, projets: x.projets === "tous" ? [] : x.projets }); setErrEdit(""); }}><UserCog />Rôle et projets</button>}{dg && x.id !== moi.id ? <button className="btn btn-outline btn-sm" onClick={() => basculerUtilisateur(x.id)}>{x.actif ? "Désactiver" : "Réactiver"}</button> : <span className="tag tag-ok">{x.actif ? "Actif" : "Inactif"}</span>}</div></td>
@@ -210,6 +218,7 @@ export function Parametres() {
       </Dialog>
       <Dialog ouvert={nouv} fermer={() => setNouv(false)} icone={UserPlus} titre="Ajouter un utilisateur" sousTitre="Chaque personne a son propre accès : on sait toujours qui a saisi et qui a validé." pied={<><button className="btn btn-outline" onClick={() => setNouv(false)}>Annuler</button><button className="btn btn-primary" onClick={creer}>Créer l'accès</button></>}>
         <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2"><ChoixPhotoProfil nom={u.nom} photo={u.photo} changer={(p) => setU({ ...u, photo: p })} /></div>
           <Field label="Nom complet"><input className="input" value={u.nom} onChange={(x) => setU({ ...u, nom: x.target.value })} /></Field>
           <Field label="Fonction"><input className="input" value={u.fonction} onChange={(x) => setU({ ...u, fonction: x.target.value })} placeholder="Chef de chantier" /></Field>
           <Field label="Rôle"><select className="input" value={u.role} onChange={(x) => setU({ ...u, role: x.target.value as Role })}>{rolesDuSecteur(e.secteur).map((k) => <option key={k} value={k}>{nomRole(k, e.secteur)}</option>)}</select></Field>
@@ -222,6 +231,16 @@ export function Parametres() {
           )}
           {err && <p className="text-sm font-semibold text-destructive sm:col-span-2">{err}</p>}
         </div>
+      </Dialog>
+      <Dialog ouvert={!!photoDe} fermer={() => setPhotoDe(null)} icone={Camera} titre={photoDe?.id === moi.id ? "Ma photo de profil" : `Photo de ${d.utilisateurs.find((x) => x.id === photoDe?.id)?.nom ?? ""}`} sousTitre="La photo apparaît dans le menu, sur la page de connexion et dans l'historique des modifications. Elle est réduite avant d'être enregistrée."
+        pied={<><button className="btn btn-outline" onClick={() => setPhotoDe(null)}>Annuler</button><button className="btn btn-primary" onClick={() => {
+          if (!photoDe) return;
+          const m = photoUtilisateur(photoDe.id, photoDe.photo);
+          if (m) { setErrPhoto(m); return; }
+          setPhotoDe(null); toast("Photo de profil enregistrée.");
+        }}>Enregistrer</button></>}>
+        {photoDe && <ChoixPhotoProfil nom={d.utilisateurs.find((x) => x.id === photoDe.id)?.nom ?? ""} photo={photoDe.photo} changer={(p) => { setErrPhoto(""); setPhotoDe({ ...photoDe, photo: p }); }} />}
+        {errPhoto && <p className="mt-3 text-sm font-semibold text-destructive">{errPhoto}</p>}
       </Dialog>
       <Dialog ouvert={!!codeDe} fermer={() => setCodeDe(null)} icone={KeyRound} titre={codeDe === moi.id ? "Changer mon code personnel" : `Nouveau code pour ${d.utilisateurs.find((x) => x.id === codeDe)?.nom ?? ""}`} sousTitre="L'ancien code cesse de fonctionner immédiatement. Le nouveau est enregistré chiffré ; l'opération est inscrite au journal d'audit." pied={<><button className="btn btn-outline" onClick={() => setCodeDe(null)}>Annuler</button><button className="btn btn-primary" onClick={async () => { const pb = problemeCode(nouveauCode); if (pb) return setErrCode(pb); await changerCode(codeDe!, nouveauCode); setCodeDe(null); toast("Code personnel mis à jour."); }}>Enregistrer le code</button></>}>
         <Field label="Nouveau code (4 à 6 chiffres)"><input autoFocus className="input tabular text-lg tracking-[0.4em]" type="password" autoComplete="new-password" inputMode="numeric" maxLength={6} value={nouveauCode} onChange={(x) => { setNouveauCode(x.target.value.replace(/\D/g, "")); setErrCode(""); }} /></Field>

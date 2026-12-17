@@ -1,9 +1,9 @@
 // Liste déroulante « Qui se connecte ? » : initiales, nom et fonction de chaque utilisateur, au clavier comme à la souris
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
+import { Avatar } from "./avatar";
 
-export interface Personne { id: string; nom: string; detail: string }
-const initiales = (nom: string) => nom.split(" ").filter(Boolean).map((m) => m[0]).slice(0, 2).join("").toUpperCase();
+export interface Personne { id: string; nom: string; detail: string; photo?: string }
 
 export function ChoixPersonne({ personnes, valeur, changer, libelle }: { personnes: Personne[]; valeur: string | null; changer: (id: string) => void; libelle: string }) {
   const [ouvert, setOuvert] = useState(false);
@@ -34,7 +34,7 @@ export function ChoixPersonne({ personnes, valeur, changer, libelle }: { personn
       <button type="button" className={`input choix-personne-bouton ${ouvert ? "is-ouvert" : ""}`} aria-haspopup="listbox" aria-expanded={ouvert} aria-controls={id} aria-label={libelle}
         aria-activedescendant={ouvert ? `${id}-${actif}` : undefined} onClick={() => (ouvert ? setOuvert(false) : ouvrir())} onKeyDown={clavier}>
         {choisi ? (
-          <><span className="avatar-initials">{initiales(choisi.nom)}</span><span className="min-w-0 flex-1 text-left"><span className="block font-semibold leading-snug">{choisi.nom}</span><span className="block text-xs font-medium leading-snug text-muted-foreground">{choisi.detail}</span></span></>
+          <><Avatar nom={choisi.nom} photo={choisi.photo} /><span className="min-w-0 flex-1 text-left"><span className="block font-semibold leading-snug">{choisi.nom}</span><span className="block text-xs font-medium leading-snug text-muted-foreground">{choisi.detail}</span></span></>
         ) : <span className="flex-1 text-left font-medium text-muted-foreground">Choisissez votre nom</span>}
         <ChevronDown size={18} className="shrink-0 text-muted-foreground transition-transform" style={{ transform: ouvert ? "rotate(180deg)" : undefined }} />
       </button>
@@ -43,7 +43,7 @@ export function ChoixPersonne({ personnes, valeur, changer, libelle }: { personn
           {personnes.map((p, k) => (
             <li key={p.id} id={`${id}-${k}`} data-i={k} role="option" aria-selected={p.id === valeur} className={`choix-personne-option ${k === actif ? "is-actif" : ""}`}
               onMouseEnter={() => setActif(k)} onMouseDown={(e) => e.preventDefault()} onClick={() => prendre(k)}>
-              <span className="avatar-initials">{initiales(p.nom)}</span>
+              <Avatar nom={p.nom} photo={p.photo} />
               <span className="min-w-0 flex-1"><span className="block font-semibold leading-snug">{p.nom}</span><span className="block text-xs leading-snug text-muted-foreground">{p.detail}</span></span>
               {p.id === valeur && <Check size={16} className="shrink-0 text-primary" />}
             </li>

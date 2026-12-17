@@ -1,7 +1,7 @@
 // « Aujourd'hui » : l'écran d'arrivée sur téléphone. Pour chaque rôle, l'essentiel seulement :
 // trois chiffres, ce qui attend une action (validation en un geste), et les actions rapides du terrain.
 import { useState, type ReactNode } from "react";
-import { History, Phone, Target, UserPlus, Map as MapIcon, Wallet, Ruler, ShoppingCart, Users, ScanLine, Package, Send, LayoutDashboard, NotebookPen, CheckCheck, Check, X, ChevronRight, Camera, WifiOff, TriangleAlert, PartyPopper, MapPin, Siren } from "lucide-react";
+import { History, Target, UserPlus, Map as MapIcon, Wallet, Ruler, ShoppingCart, Users, ScanLine, Package, Send, LayoutDashboard, NotebookPen, CheckCheck, Check, X, ChevronRight, Camera, WifiOff, TriangleAlert, PartyPopper, MapPin, Siren } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { peut, projetsVisibles, roleLimite } from "@/lib/perm";
 import { indicateurs, alertes, exigeDG, depassePoste, fcfa, dateFr } from "@/lib/calc";
@@ -9,12 +9,13 @@ import { stockArticle } from "@/lib/achats";
 import { useKpi } from "@/lib/useKpi";
 import { voc } from "@/lib/vocab";
 import { aller } from "@/lib/router";
-import { Dialog, Field, useToast } from "@/components/ui";
+import { BoutonAppel, DetailMetric, Dialog, Field, Tel, useToast, type DetailKpi } from "@/components/ui";
 import { Scanner, ouvrirMouvement } from "@/components/scanner";
+import { Avatar } from "@/components/avatar";
 import { prospectsVisibles, suivi, etapeDe, converti, ETAPES, ETATS_SUIVI, ouvrirFicheProspect, nouveauProspect } from "@/lib/prospection";
 import type { Avancement, Depense } from "@/lib/types";
 
-interface Chiffre { label: string; valeur: string; detail?: string; href?: string; ton?: "bon" | "alerte" | "neutre" }
+interface Chiffre { label: string; valeur: string; detail?: string; href?: string; ton?: "bon" | "alerte" | "neutre"; liste?: () => DetailKpi }
 interface Action { label: string; texte: string; icone: typeof Wallet; faire: () => void; ton?: "principal" }
 
 const ouvrirSaisie = (mode: "depense" | "avancement") => { sessionStorage.setItem("ppm-terrain-mode", mode); aller("/app/terrain"); };
@@ -33,6 +34,7 @@ export function Aujourdhui() {
   const [rejet, setRejet] = useState<{ type: "depense" | "avancement"; id: string; titre: string } | null>(null);
   const [motif, setMotif] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
+  const [detailOuvert, setDetailOuvert] = useState<Chiffre | null>(null);
   if (!d || !moi) return null;
   const r = moi.role;
   const v = voc(d.entreprise.secteur);
@@ -67,26 +69,26 @@ export function Aujourdhui() {
   const chiffres: Chiffre[] = [];
   if (peut.voirMarge(r)) {
     const marge = somme((x) => x.margeTerminaison);
-    chiffres.push({ label: "Marge à terminaison", valeur: court(marge), detail: `${actifs.length} ${v.projets.toLowerCase()} en cours`, href: kpi("marge"), ton: marge < 0 ? "alerte" : "bon" });
-    chiffres.push({ label: "Dépensé (validé)", valeur: court(somme((x) => x.reel)), detail: `sur ${court(somme((x) => x.budget))} de budget`, href: kpi("cout") });
-    chiffres.push(peut.voirVentes(r) ? { label: "Créances clients", valeur: court(somme((x) => x.creances)), detail: "facturé non encaissé", href: kpi("creances") } : { label: "Alertes rouges", valeur: String(al.filter((a) => a.gravite === "rouge").length), href: "#/app/alertes", ton: "alerte" });
+    chiffres.push({ label: "Marge à terminaison", liste: () => ({ colonnes: [v.Projet, "Chiffre d'affaires", "Coût à terminaison", "Marge à terminaison"], lignes: actifs.map((p, i) => [p.nom, fcfa(k[i].chiffreAffaires), fcfa(k[i].coutTerminaison), <b className={k[i].margeTerminaison < 0 ? "text-destructive" : "text-success"}>{fcfa(k[i].margeTerminaison)}</b>]) }), valeur: court(marge), detail: `${actifs.length} ${v.projets.toLowerCase()} en cours`, href: kpi("marge"), ton: marge < 0 ? "alerte" : "bon" });
+    chiffres.push({ label: "Dépensé (validé)", liste: () => ({ colonnes: [v.Projet, "Budget", "Dépensé (validé)", "En attente", "Reste"], lignes: actifs.map((p, i) => [p.nom, fcfa(k[i].budget), fcfa(k[i].reel), fcfa(k[i].engage), <span className={k[i].budget - k[i].reel < 0 ? "text-destructive font-semibold" : ""}>{fcfa(k[i].budget - k[i].reel)}</span>]) }), valeur: court(somme((x) => x.reel)), detail: `sur ${court(somme((x) => x.budget))} de budget`, href: kpi("cout") });
+    chiffres.push(peut.voirVentes(r) ? { label: "Créances clients", liste: () => ({ colonnes: ["Facture ou vente", v.Projet, "Client", "Échéance", "Reste dû"], vide: "Tout est encaissé.", lignes: d.recettes.filter((x) => vis.has(x.projetId) && x.montant > x.encaisse).sort((a, b) => (b.montant - b.encaisse) - (a.montant - a.encaisse)).map((x) => [x.libelle, nomP(x.projetId), d.projets.find((p) => p.id === x.projetId)?.client || "—", x.echeance ? <span className={x.echeance < new Date().toISOString().slice(0, 10) ? "text-destructive font-semibold" : ""}>{dateFr(x.echeance)}</span> : "—", fcfa(x.montant - x.encaisse)]) }), valeur: court(somme((x) => x.creances)), detail: "facturé non encaissé", href: kpi("creances") } : { label: "Alertes rouges", liste: () => ({ colonnes: ["Alerte", v.Projet, "Détail", "Décision attendue"], vide: "Aucune alerte rouge.", lignes: al.filter((a) => a.gravite === "rouge").map((a) => [a.titre, a.projetId ? nomP(a.projetId) : "Exploitation", a.detail, a.decision]) }), valeur: String(al.filter((a) => a.gravite === "rouge").length), href: "#/app/alertes", ton: "alerte" });
   } else if (r === "commercial") {
-    chiffres.push({ label: "Mes prospects actifs", valeur: String(mesActifs.length), detail: `${mesProspects.length} identifiés au total`, href: "#/app/prospection/pipeline" });
-    chiffres.push({ label: "À faire aujourd'hui", valeur: String(aRelancer.length), detail: "actions du jour ou en retard", href: "#/app/prospection/pipeline", ton: aRelancer.length ? "alerte" : "bon" });
-    chiffres.push({ label: "Converti", valeur: court(mesProspects.reduce((t, p) => t + (converti(p)?.montant ?? 0), 0)), detail: `${mesProspects.filter((p) => converti(p)).length} client${mesProspects.filter((p) => converti(p)).length > 1 ? "s" : ""} gagné${mesProspects.filter((p) => converti(p)).length > 1 ? "s" : ""}`, href: "#/app/prospection", ton: "bon" });
+    chiffres.push({ label: "Mes prospects actifs", liste: () => ({ colonnes: ["Prospect", "Interlocuteur", "Téléphone", "Lieu", "Étape", "Suivi"], vide: "Aucun prospect actif.", lignes: mesActifs.map((p: (typeof mesProspects)[number]) => [p.nom, p.interlocuteur ?? "—", p.telephone ? <Tel n={p.telephone} /> : "—", `${p.ville}${p.quartier ? " · " + p.quartier : ""}`, ETAPES[etapeDe(p)], <span className={`tag ${ETATS_SUIVI[suivi(p).etat].classe}`}>{suivi(p).texte}</span>]) }), valeur: String(mesActifs.length), detail: `${mesProspects.length} identifiés au total`, href: "#/app/prospection/pipeline" });
+    chiffres.push({ label: "À faire aujourd'hui", liste: () => ({ texte: "Prospects à appeler ou relancer aujourd'hui, les plus en retard d'abord.", colonnes: ["Prospect", "Interlocuteur", "Téléphone", "Lieu", "Étape", "Suivi"], vide: "Rien à faire aujourd'hui.", lignes: aRelancer.map((x) => ((p: (typeof mesProspects)[number]) => [p.nom, p.interlocuteur ?? "—", p.telephone ? <Tel n={p.telephone} /> : "—", `${p.ville}${p.quartier ? " · " + p.quartier : ""}`, ETAPES[etapeDe(p)], <span className={`tag ${ETATS_SUIVI[suivi(p).etat].classe}`}>{suivi(p).texte}</span>])(x.p)) }), valeur: String(aRelancer.length), detail: "actions du jour ou en retard", href: "#/app/prospection/pipeline", ton: aRelancer.length ? "alerte" : "bon" });
+    chiffres.push({ label: "Converti", liste: () => ({ colonnes: ["Client", "Interlocuteur", "Téléphone", "Converti le", "Montant"], vide: "Aucun client gagné pour l'instant.", lignes: mesProspects.filter((p) => converti(p)).map((p) => [p.nom, p.interlocuteur ?? "—", p.telephone ? <Tel n={p.telephone} /> : "—", dateFr(converti(p)!.date), fcfa(converti(p)!.montant ?? 0)]) }), valeur: court(mesProspects.reduce((t, p) => t + (converti(p)?.montant ?? 0), 0)), detail: `${mesProspects.filter((p) => converti(p)).length} client${mesProspects.filter((p) => converti(p)).length > 1 ? "s" : ""} gagné${mesProspects.filter((p) => converti(p)).length > 1 ? "s" : ""}`, href: "#/app/prospection", ton: "bon" });
   } else if (r === "comptable") {
-    chiffres.push({ label: "À payer", valeur: court(aPayer.reduce((s, x) => s + x.montant - (x.regle ?? x.montant), 0)), detail: `${aPayer.length} dépense${aPayer.length > 1 ? "s" : ""} validée${aPayer.length > 1 ? "s" : ""}`, href: "#/app/f/depenses/registre", ton: aPayer.length ? "alerte" : "bon" });
-    chiffres.push({ label: "Créances clients", valeur: court(somme((x) => x.creances)), detail: "facturé non encaissé", href: kpi("creances") });
-    chiffres.push({ label: "Encaissé", valeur: court(somme((x) => x.encaisse)), detail: `${v.projets.toLowerCase()} en cours` });
+    chiffres.push({ label: "À payer", liste: () => ({ colonnes: ["Dépense", v.Projet, "Fournisseur", "Date", "Reste à payer"], vide: "Tout est payé.", lignes: aPayer.map((x) => [x.libelle, nomP(x.projetId), x.fournisseur || "—", dateFr(x.date), fcfa(x.montant - (x.regle ?? x.montant))]) }), valeur: court(aPayer.reduce((s, x) => s + x.montant - (x.regle ?? x.montant), 0)), detail: `${aPayer.length} dépense${aPayer.length > 1 ? "s" : ""} validée${aPayer.length > 1 ? "s" : ""}`, href: "#/app/f/depenses/registre", ton: aPayer.length ? "alerte" : "bon" });
+    chiffres.push({ label: "Créances clients", liste: () => ({ colonnes: ["Facture ou vente", v.Projet, "Client", "Échéance", "Reste dû"], vide: "Tout est encaissé.", lignes: d.recettes.filter((x) => vis.has(x.projetId) && x.montant > x.encaisse).sort((a, b) => (b.montant - b.encaisse) - (a.montant - a.encaisse)).map((x) => [x.libelle, nomP(x.projetId), d.projets.find((p) => p.id === x.projetId)?.client || "—", x.echeance ? <span className={x.echeance < new Date().toISOString().slice(0, 10) ? "text-destructive font-semibold" : ""}>{dateFr(x.echeance)}</span> : "—", fcfa(x.montant - x.encaisse)]) }), valeur: court(somme((x) => x.creances)), detail: "facturé non encaissé", href: kpi("creances") });
+    chiffres.push({ label: "Encaissé", liste: () => ({ colonnes: [v.Projet, "Facturé", "Encaissé", "Reste dû"], lignes: actifs.map((p, i) => [p.nom, fcfa(k[i].facture), fcfa(k[i].encaisse), fcfa(k[i].creances)]) }), valeur: court(somme((x) => x.encaisse)), detail: `${v.projets.toLowerCase()} en cours` });
   } else if (r === "magasinier") {
-    chiffres.push({ label: "En rupture", valeur: String(ruptures.length), detail: "articles", href: "#/app/magasin", ton: ruptures.length ? "alerte" : "bon" });
-    chiffres.push({ label: "Stock bas", valeur: String(bas.length), detail: "sous le seuil d'alerte", href: "#/app/magasin", ton: bas.length ? "alerte" : "bon" });
-    chiffres.push({ label: "Articles suivis", valeur: String(articles.length), href: "#/app/magasin" });
+    chiffres.push({ label: "En rupture", liste: () => ({ colonnes: ["Article", "Code", "En stock", "Seuil d'alerte", "Fournisseur habituel"], vide: "Aucune rupture.", lignes: ruptures.map((e: (typeof etatStock)[number]) => [e.x.nom, e.x.code ?? "—", <b className={e.s <= 0 ? "text-destructive" : e.s <= e.x.seuilAlerte ? "text-[oklch(0.5_0.12_65)]" : ""}>{`${e.s.toLocaleString("fr-FR")} ${e.x.unite}`}</b>, `${e.x.seuilAlerte.toLocaleString("fr-FR")} ${e.x.unite}`, e.x.fournisseur ?? "—"]) }), valeur: String(ruptures.length), detail: "articles", href: "#/app/magasin", ton: ruptures.length ? "alerte" : "bon" });
+    chiffres.push({ label: "Stock bas", liste: () => ({ colonnes: ["Article", "Code", "En stock", "Seuil d'alerte", "Fournisseur habituel"], vide: "Aucun article sous le seuil.", lignes: bas.map((e: (typeof etatStock)[number]) => [e.x.nom, e.x.code ?? "—", <b className={e.s <= 0 ? "text-destructive" : e.s <= e.x.seuilAlerte ? "text-[oklch(0.5_0.12_65)]" : ""}>{`${e.s.toLocaleString("fr-FR")} ${e.x.unite}`}</b>, `${e.x.seuilAlerte.toLocaleString("fr-FR")} ${e.x.unite}`, e.x.fournisseur ?? "—"]) }), valeur: String(bas.length), detail: "sous le seuil d'alerte", href: "#/app/magasin", ton: bas.length ? "alerte" : "bon" });
+    chiffres.push({ label: "Articles suivis", liste: () => ({ colonnes: ["Article", "Code", "En stock", "Seuil d'alerte", "Fournisseur habituel"], vide: "Aucun article suivi.", lignes: etatStock.map((e: (typeof etatStock)[number]) => [e.x.nom, e.x.code ?? "—", <b className={e.s <= 0 ? "text-destructive" : e.s <= e.x.seuilAlerte ? "text-[oklch(0.5_0.12_65)]" : ""}>{`${e.s.toLocaleString("fr-FR")} ${e.x.unite}`}</b>, `${e.x.seuilAlerte.toLocaleString("fr-FR")} ${e.x.unite}`, e.x.fournisseur ?? "—"]) }), valeur: String(articles.length), href: "#/app/magasin" });
   } else {
     const moy = k.length ? somme((x) => x.avancement) / k.length : 0;
-    chiffres.push({ label: roleLimite(r) ? `Mes ${v.projets.toLowerCase()}` : v.projets, valeur: String(actifs.length), detail: `avancement moyen ${Math.round(moy)} %`, href: "#/app/projets" });
-    chiffres.push({ label: "En attente de validation", valeur: String(peut.valider(r) ? depAttente.length + avAttente.length : mesAttentes), detail: peut.valider(r) ? "saisies à valider" : "mes saisies", ton: "neutre" });
-    chiffres.push({ label: "À corriger", valeur: String(mesRejets.length), detail: "saisies rejetées", ton: mesRejets.length ? "alerte" : "bon" });
+    chiffres.push({ liste: () => ({ colonnes: [v.Projet, "Lieu", "Avancement", "Fin prévue", "Responsable"], vide: "Aucun projet en cours.", lignes: actifs.map((p, i) => [p.nom, p.lieu, `${Math.round(k[i].avancement)} %`, dateFr(p.finPrevue), nomUser(p.responsableId) || "—"]) }), label: roleLimite(r) ? `Mes ${v.projets.toLowerCase()}` : v.projets, valeur: String(actifs.length), detail: `avancement moyen ${Math.round(moy)} %`, href: "#/app/projets" });
+    chiffres.push({ label: "En attente de validation", liste: () => ({ colonnes: ["Saisie", "Type", v.Projet, "Date", "Montant ou avancement", "Saisie par"], vide: "Rien en attente.", lignes: [...(peut.valider(r) ? depAttente : d.depenses.filter((x) => x.auteurId === moi.id && x.statut === "en_attente")).map((x) => [x.libelle, "Dépense", nomP(x.projetId), dateFr(x.date), fcfa(x.montant), nomUser(x.auteurId)]), ...(peut.valider(r) ? avAttente : d.avancements.filter((x) => x.auteurId === moi.id && x.statut === "en_attente")).map((x) => [`${nomU(x.projetId, x.uniteId)}${x.stade ? " · " + x.stade : ""}`, "Avancement", nomP(x.projetId), dateFr(x.date), `${x.pourcentage} %`, nomUser(x.auteurId)])] }), valeur: String(peut.valider(r) ? depAttente.length + avAttente.length : mesAttentes), detail: peut.valider(r) ? "saisies à valider" : "mes saisies", ton: "neutre" });
+    chiffres.push({ label: "À corriger", liste: () => ({ texte: "Saisies rejetées : corrigez-les et ressaisissez-les.", colonnes: ["Dépense", v.Projet, "Date", "Montant", "Motif du rejet"], vide: "Rien à corriger.", lignes: mesRejets.map((x) => [x.libelle, nomP(x.projetId), dateFr(x.date), fcfa(x.montant), x.motifRejet ?? "—"]) }), valeur: String(mesRejets.length), detail: "saisies rejetées", ton: mesRejets.length ? "alerte" : "bon" });
   }
 
   // Actions rapides du terrain, selon le rôle
@@ -131,16 +133,18 @@ export function Aujourdhui() {
     <div className="ajd page-enter">
       <header>
         <p className="eyebrow">{new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</p>
-        <h1 className="ajd-titre">{heure < 18 ? "Bonjour" : "Bonsoir"} {prenom}</h1>
+        <div className="ajd-tete-moi"><Avatar nom={moi.nom} photo={moi.photo} className="ajd-avatar" /><h1 className="ajd-titre">{heure < 18 ? "Bonjour" : "Bonsoir"} {prenom}</h1></div>
         {!enLigne && <p className="ajd-horsligne"><WifiOff size={16} />Hors connexion : vos saisies restent enregistrées sur ce téléphone.</p>}
       </header>
 
       <section className="ajd-chiffres" aria-label="L'essentiel">
         {chiffres.map((c) => {
           const corps = <><span className="ajd-chiffre-label">{c.label}</span><span className={`ajd-chiffre-valeur ${c.ton === "alerte" ? "alerte" : c.ton === "bon" ? "bon" : ""}`}>{c.valeur}</span>{c.detail && <span className="ajd-chiffre-detail">{c.detail}</span>}</>;
+          if (c.liste) return <button key={c.label} type="button" className="ajd-chiffre" onClick={() => setDetailOuvert(c)} aria-haspopup="dialog">{corps}<ChevronRight size={16} className="ajd-chevron" /></button>;
           return c.href ? <a key={c.label} href={c.href} className="ajd-chiffre">{corps}<ChevronRight size={16} className="ajd-chevron" /></a> : <div key={c.label} className="ajd-chiffre">{corps}</div>;
         })}
       </section>
+      {detailOuvert?.liste && <DetailMetric label={detailOuvert.label} valeur={detailOuvert.valeur} sous={detailOuvert.detail} icone={LayoutDashboard} href={detailOuvert.href} lienTexte="Ouvrir la page" detail={detailOuvert.liste()} fermer={() => setDetailOuvert(null)} />}
       {peut.voirMarge(r) && <p className="ajd-note">Montants en {d.entreprise.devise} · M = million, Md = milliard</p>}
 
       {actions.length > 0 && (
@@ -176,11 +180,10 @@ export function Aujourdhui() {
               bas={<>Motif : {x.motifRejet ?? "non précisé"}</>} actions={!lectureSeule && peut.saisir(r) ? <button className="ajd-oui" onClick={() => ouvrirSaisie("depense")}><Camera size={19} />Refaire la saisie</button> : undefined} />
           ))}
           {aRelancer.slice(0, 5).map(({ p, s: sv }) => {
-            const tel = p.telephone?.replace(/[^\d+]/g, "");
             return (
               <Carte key={p.id} haut={<><span>{ETAPES[etapeDe(p)]} · {p.ville}</span><span>{ETATS_SUIVI[sv.etat].nom}</span></>} titre={p.nom} ton={sv.etat === "retard" ? "alerte" : undefined}
                 bas={<>{sv.texte}{p.interlocuteur ? ` · ${p.interlocuteur}` : ""}</>}
-                actions={<>{tel && <a className="ajd-non !text-foreground !bg-muted" href={`tel:${tel}`}><Phone size={19} />Appeler</a>}<button className="ajd-oui" onClick={() => ouvrirFicheProspect(p.id)}><Target size={19} />Ouvrir la fiche</button></>} />
+                actions={<>{p.telephone && <BoutonAppel tel={p.telephone} nom={p.nom} prospectId={p.id} className="ajd-appel" taille={19} />}<button className="ajd-oui" onClick={() => ouvrirFicheProspect(p.id)}><Target size={19} />Ouvrir la fiche</button></>} />
             );
           })}
           {r === "comptable" && aPayer.slice(0, 3).map((x) => (

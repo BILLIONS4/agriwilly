@@ -1,6 +1,6 @@
 import { NOMS_KPI, type IdKpi } from "./lib/kpiNoms";
 import { Component, lazy, Suspense, useEffect, type ReactNode } from "react";
-import { useRoute, aller } from "@/lib/router";
+import { useRoute, remplacer } from "@/lib/router";
 import { useStore } from "@/lib/store";
 import { peut, accueilRole } from "@/lib/perm";
 import { Shell } from "@/components/shell";
@@ -81,7 +81,7 @@ function Routes() {
   const { d, moi } = useStore();
   const prive = route.startsWith("/app");
   const cible = prive && !d ? "/acces" : prive && !moi ? "/connexion" : route === "/connexion" && !d ? "/acces" : null;
-  useEffect(() => { if (cible) aller(cible); }, [cible]);
+  useEffect(() => { if (cible) remplacer(cible); }, [cible]);
   if (cible) return null;
 
   if (route === "/console") return <GardePage cle={route}><Suspense fallback={<Chargement />}><Console /></Suspense></GardePage>;
@@ -126,7 +126,7 @@ function Routes() {
   else if (route === "/app/journal" && peut.voirJournal(r)) page = <JournalAudit />;
   else if (route === "/app/parametres" && (r === "dg" || r === "controleur")) page = <Parametres />;
   else if (route === "/app/adapter" && (r === "dg" || r === "controleur")) page = <Adapter />;
-  else if (route !== accueilRole(r) && route !== "/app/projets") { setTimeout(() => aller(accueilRole(r))); return null; }
+  else if (route !== accueilRole(r) && route !== "/app/projets") { setTimeout(() => remplacer(accueilRole(r))); return null; }
   else page = <Projets />;
   return <Shell route={route}><GardePage cle={route}><Suspense fallback={<Chargement />}>{page}</Suspense></GardePage></Shell>;
 }

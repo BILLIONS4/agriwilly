@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useCoucheRetour } from "@/lib/router";
+import { useRef, useState } from "react";
 import { ChampsSurMesure, champsManquants, nettoyer } from "@/components/surMesure";
 import { reglesPour } from "@/lib/adaptation";
 import { Wallet, Ruler, Camera, CheckCircle2, ArrowLeft, MapPin, Clock, Users, NotebookPen, ShoppingCart, Lock, Siren } from "lucide-react";
@@ -29,6 +30,8 @@ export function Terrain() {
     return m === "depense" || m === "avancement" ? m : null;
   });
   const [photo, setPhoto] = useState<string>();
+  // formulaire choisi sur cette page : le retour du téléphone revient au choix ; ouvert directement : il quitte la page
+  const direct = useRef(mode !== null);
   const [occupe, setOccupe] = useState(false);
   const [dep, setDep] = useState({ uniteId: "", poste: "materiaux" as Poste, nature: "achat", libelle: "", fournisseur: "", montant: "", paiement: "especes" as Paiement, quantite: "", unite: "", pu: "", payee: true, facture: "" });
   const [av, setAv] = useState({ uniteId: "", pourcentage: "", stade: "", recolte: "", perte: "", note: "" });
@@ -46,7 +49,8 @@ export function Terrain() {
     try { setPhoto(await compresserPhoto(fi)); } catch { toast("Photo illisible, réessayez."); }
     setOccupe(false);
   };
-  const reset = () => { setMode(null); setPhoto(undefined); setDep({ ...dep, libelle: "", fournisseur: "", montant: "", quantite: "", pu: "", unite: "", facture: "" }); setAv({ uniteId: "", pourcentage: "", stade: "", recolte: "", perte: "", note: "" }); setExtraDep({}); setExtraAv({}); };
+  const reset = () => { direct.current = false; setMode(null); setPhoto(undefined); setDep({ ...dep, libelle: "", fournisseur: "", montant: "", quantite: "", pu: "", unite: "", facture: "" }); setAv({ uniteId: "", pourcentage: "", stade: "", recolte: "", perte: "", note: "" }); setExtraDep({}); setExtraAv({}); };
+  useCoucheRetour(mode !== null && !direct.current, () => { direct.current = false; reset(); });
   const num = (s: string) => Number(s.replace(/\s/g, "").replace(",", ".")) || 0;
 
   const enregistrerDepense = async (e: React.FormEvent) => {

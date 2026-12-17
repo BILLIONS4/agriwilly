@@ -1,4 +1,6 @@
 // Modules propres aux profils Agriculture : main-d'œuvre, magasin, cahier de culture, rapports
+import { useCoucheRetour } from "@/lib/router";
+import { Avatar, ChoixPhotoProfil } from "@/components/avatar";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { travauxDe, unitesDe } from "@/lib/filiere";
 import { createPortal } from "react-dom";
@@ -14,7 +16,7 @@ import { sha256 } from "@/lib/sceau";
 import { compresserPhoto } from "@/lib/photo";
 import { enArret, heuresDuJour, HEURES_MAX_JOUR, DISTANCE_MAX_M, ajouterJours, ecartJours, avancesARetenir, avancesOuvrier, resteAvance, retenir } from "@/lib/terrain";
 import { Plan } from "@/pages/Carte";
-import { Dialog, Field, Metric, Panel, Vide, useToast } from "@/components/ui";
+import { Dialog, Field, Metric, Panel, Tel, Vide, useToast } from "@/components/ui";
 import type { Incident, StatutIncident, Donnees, DonneesAgri, ModePaie, CategorieOuvrier, Ouvrier, Equipe, Bareme, Pointage, Contrat, Article, MouvementStock, NoteCulture, TypeNote, Projet, Depense, Paiement } from "@/lib/types";
 
 const nb = (n: number) => n.toLocaleString("fr-FR");
@@ -91,6 +93,8 @@ function Journaliers({ g }: { g: ReturnType<typeof useAgri> }) {
   const [nouvel, setNouvel] = useState(false);
   const [payer, setPayer] = useState<string | null>(null);
   const [voirPhoto, setVoirPhoto] = useState<string | null>(null);
+  useCoucheRetour(!!voirPhoto, () => setVoirPhoto(null));
+  const [photoO, setPhotoO] = useState<{ id: string; photo?: string } | null>(null);
   const [emargement, setEmargement] = useState(false);
   const [releve, setReleve] = useState<string | null>(null);
   if (!d || !moi) return null;
@@ -107,6 +111,18 @@ function Journaliers({ g }: { g: ReturnType<typeof useAgri> }) {
   const parCat = (c: CategorieOuvrier) => ouvriers.filter((o) => categorie(o) === c).length;
   const permanents = ouvriers.filter((o) => categorie(o) === "permanent" && pts.some((p) => p.ouvrierId === o.id));
   const nomEquipe = (id?: string) => (a.equipes ?? []).find((e) => e.id === id)?.nom;
+  const gerePhotos = !lectureSeule && (peut.pointer(r) || peut.validerTravail(r) || peut.gererEquipes(r));
+  const av = (o: Ouvrier) => gerePhotos
+    ? <button type="button" className="users-avatar-bouton" onClick={() => setPhotoO({ id: o.id, photo: o.photo })} title={o.photo ? "Changer la photo" : "Ajouter une photo"} aria-label={`Photo de ${o.nom}`}><Avatar nom={o.nom} photo={o.photo} className="users-avatar" /></button>
+    : <Avatar nom={o.nom} photo={o.photo} className="users-avatar" />;
+  const enregistrerPhoto = () => {
+    if (!photoO) return;
+    const o = ouvrier(photoO.id);
+    if (!o || (o.photo ?? "") === (photoO.photo ?? "")) { setPhotoO(null); return; }
+    modifierAgri(!o.photo ? "Photo de la personne ajoutée" : photoO.photo ? "Photo de la personne changée" : "Photo de la personne retirée", o.nom, CATEGORIES[categorie(o)],
+      (x, ag) => ({ ...x, agri: { ...ag, ouvriers: ag.ouvriers.map((y) => (y.id === o.id ? { ...y, photo: photoO.photo } : y)) } }));
+    toast("Photo enregistrée."); setPhotoO(null);
+  };
   const valider = (p: Pointage) => modifierAgri("Pointage validé", ouvrier(p.ouvrierId)?.nom ?? "", `${p.travail} · ${fcfa(p.montant)}`, (x, ag) => ({ ...x, agri: { ...ag, pointages: ag.pointages.map((y) => (y.id === p.id ? { ...y, statut: "validee", validePar: moi.id } : y)) } }));
   const message = (oid: string) => {
     const o = ouvrier(oid)!;
@@ -121,10 +137,19 @@ function Journaliers({ g }: { g: ReturnType<typeof useAgri> }) {
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Personnel actif" icone={Users} valeur={nb(ouvriers.length)} sous={`${nb(parCat("permanent"))} permanents · ${nb(parCat("journalier"))} journaliers · ${nb(parCat("tacheron"))} tâcherons`} />
-        <Metric label="Montant dû aux journaliers" icone={Wallet} ton="accent" ligne="line-2" valeur={fcfa(du)} sous="Travail validé, pas encore payé" />
-        <Metric label="Pointages à valider" icone={ClipboardCheck} ton="chart-4" ligne="line-3" valeur={<span className={attente.length ? "text-destructive" : ""}>{nb(attente.length)}</span>} sous="Par le chef d'exploitation ou le contrôleur" />
-        <Metric label="Heures effectives ce mois" icone={Clock} ton="success" ligne="line-1" valeur={`${nb(Math.round(heuresMois))} h`} sous={`${nb(ptsMois.length)} pointages nominatifs`} />
+        <Metric label="Personnel actif" icone={Users} valeur={nb(ouvriers.length)} sous={`${nb(parCat("permanent"))} permanents · ${nb(parCat("journalier"))} journaliers · ${nb(parCat("tacheron"))} tâcherons`}
+          detail={() => ({ texte: "Toutes les personnes actives de l'exploitation, avec leur téléphone, leur équipe et leur mode de paie.", colonnes: ["Nom", "Téléphone", "Catégorie", "Équipe", "Travail", "Paie", "Dernier pointage"],
+            lignes: [...ouvriers].sort((x, y) => x.nom.localeCompare(y.nom)).map((o) => { const der = pts.find((p) => p.ouvrierId === o.id); return [<span className="inline-flex items-center gap-2.5">{av(o)}{o.nom}</span>, <Tel n={o.telephone} />, { permanent: "Permanent", journalier: "Journalier", tacheron: "Tâcheron" }[categorie(o)], nomEquipe(o.equipeId) ?? "—", o.travail, o.salaireMensuel ? `${fcfa(o.salaireMensuel)} par mois` : `${fcfa(o.tarif)} ${MODES[o.mode][0].toLowerCase()}`, der ? `${dateFr(der.date)} · ${nomParcelle(der.projetId, der.uniteId)}` : "Aucun"]; }) })} />
+        <Metric label="Montant dû aux journaliers" icone={Wallet} ton="accent" ligne="line-2" valeur={fcfa(du)} sous="Travail validé, pas encore payé"
+          detail={() => { const l = [...new Set(pts.filter((p) => p.statut === "validee" && !p.payeLe && p.montant > 0).map((p) => p.ouvrierId))].map((oid) => ({ o: ouvrier(oid), ps: aPayer(oid) })).sort((x, y) => y.ps.reduce((s, p) => s + p.montant, 0) - x.ps.reduce((s, p) => s + p.montant, 0));
+            return { texte: "Chaque personne à payer : travail validé par le chef d'exploitation ou le contrôleur, pas encore réglé.", colonnes: ["Nom", "Téléphone", "Travail validé", "Du", "Au", "Montant dû"],
+              lignes: l.map(({ o, ps }) => [o?.nom ?? "—", <Tel n={o?.telephone} />, o ? pluriel(ps.reduce((s, p) => s + p.quantite, 0), MODES[o.mode][1]) : "", dateFr(ps.map((p) => p.date).sort()[0]), dateFr(ps.map((p) => p.date).sort().pop()!), <b className="tabular">{fcfa(ps.reduce((s, p) => s + p.montant, 0))}</b>]), total: `Total ${fcfa(du)}` }; }} />
+        <Metric label="Pointages à valider" icone={ClipboardCheck} ton="chart-4" ligne="line-3" valeur={<span className={attente.length ? "text-destructive" : ""}>{nb(attente.length)}</span>} sous="Par le chef d'exploitation ou le contrôleur"
+          detail={() => ({ texte: "Pointages déclarés par les chefs d'équipe, en attente de validation.", colonnes: ["Ouvrier", "Téléphone", "Date", "Parcelle", "Travail", "Quantité", "Montant", "Pointé par"], vide: "Aucun pointage en attente.",
+            lignes: attente.map((p) => { const o = ouvrier(p.ouvrierId); return [o?.nom ?? "—", <Tel n={o?.telephone} />, dateFr(p.date), nomParcelle(p.projetId, p.uniteId), p.travail, o?.mode === "heure" ? `${nb(p.quantite)} h` : pluriel(p.quantite, MODES[o?.mode ?? "jour"][1]), fcfa(p.montant), g.nomUser(p.auteurId)]; }) })} />
+        <Metric label="Heures effectives ce mois" icone={Clock} ton="success" ligne="line-1" valeur={`${nb(Math.round(heuresMois))} h`} sous={`${nb(ptsMois.length)} pointages nominatifs`}
+          detail={() => ({ texte: "Heures travaillées ce mois, par personne.", colonnes: ["Nom", "Téléphone", "Heures", "Pointages", "Parcelles", "Montant"],
+            lignes: [...new Set(ptsMois.map((p) => p.ouvrierId))].map((oid) => { const o = ouvrier(oid); const l = ptsMois.filter((p) => p.ouvrierId === oid); return { h: l.reduce((s, p) => s + heuresDe(p, o), 0), row: [o?.nom ?? "—", <Tel n={o?.telephone} />, `${nb(Math.round(l.reduce((s, p) => s + heuresDe(p, o), 0)))} h`, nb(l.length), [...new Set(l.map((p) => nomParcelle(p.projetId, p.uniteId)))].join(", "), fcfa(l.reduce((s, p) => s + p.montant, 0))] }; }).sort((x, y) => y.h - x.h).map((x) => x.row) })} />
       </div>
       {!lectureSeule && (peut.pointer(r) || peut.validerTravail(r) || peut.gererEquipes(r)) && (
         <div className="flex flex-wrap gap-2">
@@ -160,6 +185,7 @@ function Journaliers({ g }: { g: ReturnType<typeof useAgri> }) {
               const l = aPayer(o.id);
               return (
                 <div key={o.id} className="alert-row items-center">
+                  {av(o)}
                   <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{o.nom}</p><p className="text-xs leading-5 text-muted-foreground">{pluriel(l.reduce((s, p) => s + p.quantite, 0), MODES[o.mode][1])} · {fcfa(l.reduce((s, p) => s + p.montant, 0))}{avancesARetenir(d, o.id) > 0 && <> · avance <b className="text-destructive">−{fcfa(Math.min(avancesARetenir(d, o.id), l.reduce((s, p) => s + p.montant, 0)))}</b> · net <b className="text-foreground">{fcfa(Math.max(0, l.reduce((s, p) => s + p.montant, 0) - avancesARetenir(d, o.id)))}</b></>}</p></div>
                   <div className="flex shrink-0 gap-2">
                     {aTelephone(o.telephone) ? <a className="btn btn-ghost btn-sm" target="_blank" rel="noopener noreferrer" href={lienWhatsApp(o.telephone, message(o.id))} title={message(o.id)}><MessageCircle />Relevé</a> : <button className="btn btn-ghost btn-sm" onClick={() => setReleve(o.id)} title="Pas de téléphone : relevé imprimé à signer"><Printer />Relevé à signer</button>}
@@ -178,6 +204,7 @@ function Journaliers({ g }: { g: ReturnType<typeof useAgri> }) {
                 const nbParc = new Set(l.map((p) => `${p.projetId}|${p.uniteId}`)).size;
                 return (
                   <div key={o.id} className="alert-row items-center">
+                    {av(o)}
                     <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{o.nom}</p><p className="text-xs leading-5 text-muted-foreground">{nomEquipe(o.equipeId) ?? "Sans équipe"} · {fcfa(o.salaireMensuel ?? 0)} par mois</p></div>
                     <span className="shrink-0 text-right text-xs leading-5 text-muted-foreground"><b className="block text-sm text-foreground tabular">{nb(h)} h ce mois</b>sur {pluriel(nbParc, "parcelle")}</span>
                   </div>
@@ -199,6 +226,10 @@ function Journaliers({ g }: { g: ReturnType<typeof useAgri> }) {
         ]} mention="L'ouvrier reconnaît avoir pris connaissance de son relevé de travail et des avances déjà perçues. À conserver avec la paie." />
       ); })()}
       <DialogOuvrier ouvert={nouvel} fermer={() => setNouvel(false)} g={g} />
+      <Dialog ouvert={!!photoO} fermer={() => setPhotoO(null)} icone={Camera} titre={`Photo de ${ouvrier(photoO?.id ?? "")?.nom ?? ""}`} sousTitre="Pour reconnaître la personne au pointage et sur la feuille d'émargement. La photo est réduite avant d'être enregistrée."
+        pied={<><button className="btn btn-outline" onClick={() => setPhotoO(null)}>Annuler</button><button className="btn btn-primary" onClick={enregistrerPhoto}>Enregistrer</button></>}>
+        {photoO && <ChoixPhotoProfil nom={ouvrier(photoO.id)?.nom ?? ""} photo={photoO.photo} changer={(p) => setPhotoO({ ...photoO, photo: p })} />}
+      </Dialog>
       <Dialog ouvert={!!payer} fermer={() => setPayer(null)} icone={Wallet} titre={`Payer ${a.ouvriers.find((o) => o.id === payer)?.nom ?? ""}`} sousTitre="La paie est enregistrée comme dépense main-d'œuvre de chaque parcelle concernée, en attente de validation."
         pied={<><button className="btn btn-outline" onClick={() => setPayer(null)}>Annuler</button>{(["mobile_money", "especes"] as Paiement[]).map((m) => <button key={m} className={`btn ${m === "mobile_money" ? "btn-primary" : "btn-outline"}`} onClick={() => {
           const o = a.ouvriers.find((x) => x.id === payer)!; const l = aPayer(o.id);
@@ -327,6 +358,7 @@ function DialogPointage({ ouvert, fermer, g }: { ouvert: boolean; fermer: () => 
           const l = ligne(o);
           return (
             <div key={o.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <Avatar nom={o.nom} photo={o.photo} className="users-avatar" />
               <span className="min-w-[180px] flex-1"><span className="block text-sm font-semibold">{o.nom}</span><span className="text-xs leading-5 text-muted-foreground">{CATEGORIES[categorie(o)]}{rg ? ` · ${fcfa(rg.tarif)} / ${MODES[rg.unite][1]}` : ` · salaire de ${fcfa(o.salaireMensuel ?? 0)} par mois`}</span></span>
               {rg && rg.unite !== "heure" && <span className="flex items-center gap-1.5"><input className="input w-20 text-right tabular" inputMode="decimal" placeholder="0" value={qte[o.id] ?? ""} onChange={(e) => setQte({ ...qte, [o.id]: e.target.value.replace(/[^\d.,]/g, "") })} aria-label={`Quantité pour ${o.nom}`} /><span className="w-12 text-xs text-muted-foreground">{MODES[rg.unite][1]}(s)</span></span>}
               <span className="flex items-center gap-1.5"><input className="input w-20 text-right tabular" inputMode="decimal" placeholder={l.heures ? String(l.heures).replace(".", ",") : "0"} value={rg?.unite === "heure" ? qte[o.id] ?? "" : hrs[o.id] ?? ""} onChange={(e) => { const v = e.target.value.replace(/[^\d.,]/g, ""); if (rg?.unite === "heure") setQte({ ...qte, [o.id]: v }); else setHrs({ ...hrs, [o.id]: v }); }} aria-label={`Heures effectives de ${o.nom}`} /><span className="w-12 text-xs text-muted-foreground">heures</span></span>
@@ -350,7 +382,7 @@ function DialogPointage({ ouvert, fermer, g }: { ouvert: boolean; fermer: () => 
 function DialogOuvrier({ ouvert, fermer, g }: { ouvert: boolean; fermer: () => void; g: ReturnType<typeof useAgri> }) {
   const toast = useToast();
   const equipes = (g.a.equipes ?? []).filter((e) => e.actif);
-  const init = { nom: "", telephone: "+237 ", categorie: "journalier" as CategorieOuvrier, mode: "jour" as ModePaie, tarif: "", salaire: "", travail: "", equipe: "" };
+  const init = { nom: "", telephone: "+237 ", categorie: "journalier" as CategorieOuvrier, mode: "jour" as ModePaie, tarif: "", salaire: "", travail: "", equipe: "", photo: undefined as string | undefined };
   const travaux = g.d ? travauxDe(g.d) : [];
   const [f, setF] = useState(init);
   const [err, setErr] = useState("");
@@ -358,13 +390,14 @@ function DialogOuvrier({ ouvert, fermer, g }: { ouvert: boolean; fermer: () => v
   const ok = () => {
     const tarif = Number(f.tarif.replace(/\D/g, "")), salaire = Number(f.salaire.replace(/\D/g, ""));
     if (!f.nom.trim() || (perm ? !salaire : !tarif)) return setErr(perm ? "Nom et salaire mensuel obligatoires." : "Nom et tarif obligatoires.");
-    const o: Ouvrier = { id: uid("o"), nom: f.nom.trim(), telephone: f.telephone.trim(), mode: perm ? "heure" : f.mode, tarif: perm ? 0 : tarif, travail: f.travail.trim() || "Travaux divers", actif: true, categorie: f.categorie, equipeId: f.equipe || undefined, salaireMensuel: perm ? salaire : undefined };
+    const o: Ouvrier = { id: uid("o"), ...(f.photo ? { photo: f.photo } : {}), nom: f.nom.trim(), telephone: f.telephone.trim(), mode: perm ? "heure" : f.mode, tarif: perm ? 0 : tarif, travail: f.travail.trim() || "Travaux divers", actif: true, categorie: f.categorie, equipeId: f.equipe || undefined, salaireMensuel: perm ? salaire : undefined };
     g.modifierAgri(`${CATEGORIES[f.categorie]} enregistré`, o.nom, perm ? `Salaire ${fcfa(salaire)} par mois` : `${MODES[f.mode][0]} · ${fcfa(tarif)}`, (x, ag) => ({ ...x, agri: { ...ag, ouvriers: [...ag.ouvriers, o] } }));
     toast(`${CATEGORIES[f.categorie]} enregistré.`); setF(init); setErr(""); fermer();
   };
   return (
     <Dialog ouvert={ouvert} fermer={fermer} icone={UserPlus} titre="Nouvelle personne" sousTitre="Elle n'a pas d'accès à l'application : elle reçoit son relevé de travail et de paie par WhatsApp." pied={<><button className="btn btn-outline" onClick={fermer}>Annuler</button><button className="btn btn-primary" onClick={ok}>Enregistrer</button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2"><ChoixPhotoProfil nom={f.nom} photo={f.photo} changer={(p) => setF({ ...f, photo: p })} /></div>
         <Field label="Nom complet"><input className="input" value={f.nom} onChange={(e) => setF({ ...f, nom: e.target.value })} /></Field>
         <Field label="Téléphone (WhatsApp)"><input className="input tabular" inputMode="tel" value={f.telephone} onChange={(e) => setF({ ...f, telephone: e.target.value })} /></Field>
         <Field label="Catégorie"><select className="input" value={f.categorie} onChange={(e) => { const c = e.target.value as CategorieOuvrier; setF({ ...f, categorie: c, mode: c === "tacheron" ? "tache" : c === "journalier" ? "jour" : f.mode }); }}>{Object.entries(CATEGORIES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
@@ -500,9 +533,15 @@ function Prestataires({ g }: { g: ReturnType<typeof useAgri> }) {
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-3">
-        <Metric label="Contrats en cours" icone={Handshake} valeur={nb(contrats.length)} sous={fcfa(contrats.reduce((s, c) => s + etat(c).total, 0)) + " engagés"} />
-        <Metric label="Reste à payer aux prestataires" icone={Wallet} ton="accent" ligne="line-2" valeur={fcfa(totalDu)} sous="Travail validé non réglé" />
-        <Metric label="Travaux à valider" icone={ClipboardCheck} ton="chart-4" ligne="line-3" valeur={nb(contrats.filter((c) => etat(c).att > 0).length)} sous="Déclarés par les chefs d'équipe" />
+        <Metric label="Contrats en cours" icone={Handshake} valeur={nb(contrats.length)} sous={fcfa(contrats.reduce((s, c) => s + etat(c).total, 0)) + " engagés"}
+          detail={() => ({ texte: "Prestataires au forfait : ce qui est prévu, fait, payé et dû.", colonnes: ["Prestataire", "Téléphone", "Travail", "Parcelle", "Contrat", "Réalisé et validé", "Payé", "Reste dû"],
+            lignes: contrats.map((c) => { const e = etat(c); return [c.prestataire, <Tel n={c.telephone} />, c.travail, nomParcelle(c.projetId, c.uniteId), `${nb(c.quantite)} ${c.unite} · ${fcfa(e.total)}`, `${nb(e.faitQ)} ${c.unite}`, fcfa(e.paye), fcfa(Math.max(0, e.du))]; }) })} />
+        <Metric label="Reste à payer aux prestataires" icone={Wallet} ton="accent" ligne="line-2" valeur={fcfa(totalDu)} sous="Travail validé non réglé"
+          detail={() => ({ texte: "Prestataires dont le travail validé n'est pas encore entièrement réglé.", colonnes: ["Prestataire", "Téléphone", "Travail", "Parcelle", "Validé", "Déjà payé", "Reste dû"], vide: "Tous les prestataires sont à jour.",
+            lignes: contrats.filter((c) => etat(c).du > 0).sort((x, y) => etat(y).du - etat(x).du).map((c) => { const e = etat(c); return [c.prestataire, <Tel n={c.telephone} />, c.travail, nomParcelle(c.projetId, c.uniteId), `${nb(e.faitQ)} ${c.unite} · ${fcfa(Math.round(e.faitQ * c.prixUnitaire))}`, fcfa(e.paye), <b className="tabular">{fcfa(e.du)}</b>]; }), total: `Total ${fcfa(totalDu)}` })} />
+        <Metric label="Travaux à valider" icone={ClipboardCheck} ton="chart-4" ligne="line-3" valeur={nb(contrats.filter((c) => etat(c).att > 0).length)} sous="Déclarés par les chefs d'équipe"
+          detail={() => ({ texte: "Travaux déclarés sur le terrain, en attente de validation.", colonnes: ["Prestataire", "Téléphone", "Travail", "Parcelle", "Déclaré le", "Quantité", "Déclaré par"], vide: "Aucun travail en attente.",
+            lignes: contrats.flatMap((c) => c.realisations.filter((x) => x.statut === "en_attente").map((x) => [c.prestataire, <Tel n={c.telephone} />, c.travail, nomParcelle(c.projetId, c.uniteId), dateFr(x.date), `${nb(x.quantite)} ${c.unite}`, g.nomUser(x.parId)])) })} />
       </div>
       {!lectureSeule && peut.validerTravail(r) && <div><button className="btn btn-primary" onClick={() => setNouveau(true)}><Plus />Nouveau contrat</button></div>}
       <Panel titre={`Contrats · ${nb(contrats.length)}`}>
@@ -627,9 +666,12 @@ export function Magasin() {
         action={!lectureSeule && peut.mouvementStock(r) && <><button className="btn btn-primary" onClick={() => { setMvt("entree"); setErr(""); }}><PackagePlus />Entrée</button><button className="btn btn-outline" onClick={() => { setMvt("sortie"); setErr(""); }}><PackageMinus />Sortie</button>{!btp && <button className="btn btn-outline" onClick={() => setInventaire(true)}><ClipboardList />Inventaire</button>}<button className="btn btn-ghost" onClick={() => setNouvel(true)}><Plus />Article</button></>} />
       {!btp && <Onglets liste={[["intrant", "Stock d'intrants"], ["recolte", "Stock de récolte"]]} val={type} set={setType} />}
       <div className="grid gap-4 sm:grid-cols-3">
-        <Metric label="Articles suivis" icone={Package} valeur={nb(articles.length)} sous={btp ? "Ciment, fer, sable, parpaings…" : type === "intrant" ? "Semences, engrais, phytosanitaires" : "Produits récoltés en magasin"} />
-        <Metric label="Alertes" icone={AlertTriangle} ton="accent" ligne="line-2" valeur={<span className={alertes.length ? "text-destructive" : ""}>{nb(alertes.filter((x) => x.type === type).length)}</span>} sous="Rupture, stock bas, péremption" />
-        <Metric label="Valeur du stock" icone={Wallet} ton="chart-4" ligne="line-3" valeur={fcfa(valeur)} sous="Au prix d'achat ou de vente attendu" />
+        <Metric label="Articles suivis" icone={Package} valeur={nb(articles.length)} sous={btp ? "Ciment, fer, sable, parpaings…" : type === "intrant" ? "Semences, engrais, phytosanitaires" : "Produits récoltés en magasin"}
+          detail={() => ({ texte: "Chaque article du magasin, son stock et son état.", colonnes: ["Article", "Stock", "Seuil d'alerte", "État", "Péremption", "Prix unitaire", "Valeur", "Fournisseur"], lignes: articles.map((x) => [x.nom, `${nb(stock.get(x.id) ?? 0)} ${x.unite}`, `${nb(x.seuilAlerte)} ${x.unite}`, <span className={`tag ${etat(x)[1]}`}>{etat(x)[0]}</span>, x.peremption ? dateFr(x.peremption) : "—", x.prixUnitaire ? fcfa(x.prixUnitaire) : "—", x.prixUnitaire ? fcfa(Math.max(0, stock.get(x.id) ?? 0) * x.prixUnitaire) : "—", x.fournisseur ?? "—"]) })} />
+        <Metric label="Alertes" icone={AlertTriangle} ton="accent" ligne="line-2" valeur={<span className={alertes.length ? "text-destructive" : ""}>{nb(alertes.filter((x) => x.type === type).length)}</span>} sous="Rupture, stock bas, péremption"
+          detail={() => ({ texte: "Articles en rupture, en stock bas, périmés ou proches de la péremption.", colonnes: ["Article", "Stock", "Seuil d'alerte", "État", "Péremption", "Prix unitaire", "Valeur", "Fournisseur"], vide: "Aucune alerte de stock.", lignes: alertes.filter((x) => x.type === type).map((x) => [x.nom, `${nb(stock.get(x.id) ?? 0)} ${x.unite}`, `${nb(x.seuilAlerte)} ${x.unite}`, <span className={`tag ${etat(x)[1]}`}>{etat(x)[0]}</span>, x.peremption ? dateFr(x.peremption) : "—", x.prixUnitaire ? fcfa(x.prixUnitaire) : "—", x.prixUnitaire ? fcfa(Math.max(0, stock.get(x.id) ?? 0) * x.prixUnitaire) : "—", x.fournisseur ?? "—"]) })} />
+        <Metric label="Valeur du stock" icone={Wallet} ton="chart-4" ligne="line-3" valeur={fcfa(valeur)} sous="Au prix d'achat ou de vente attendu"
+          detail={() => ({ texte: "Valeur de chaque article : stock × prix unitaire.", colonnes: ["Article", "Stock", "Seuil d'alerte", "État", "Péremption", "Prix unitaire", "Valeur", "Fournisseur"], lignes: [...articles].sort((x, y) => Math.max(0, stock.get(y.id) ?? 0) * (y.prixUnitaire ?? 0) - Math.max(0, stock.get(x.id) ?? 0) * (x.prixUnitaire ?? 0)).map((x) => [x.nom, `${nb(stock.get(x.id) ?? 0)} ${x.unite}`, `${nb(x.seuilAlerte)} ${x.unite}`, <span className={`tag ${etat(x)[1]}`}>{etat(x)[0]}</span>, x.peremption ? dateFr(x.peremption) : "—", x.prixUnitaire ? fcfa(x.prixUnitaire) : "—", x.prixUnitaire ? fcfa(Math.max(0, stock.get(x.id) ?? 0) * x.prixUnitaire) : "—", x.fournisseur ?? "—"]), total: `Total ${fcfa(valeur)}` })} />
       </div>
       {!btp && type === "intrant" && <SortiesParcelles mode="magasin" />}
       <div className="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
@@ -947,10 +989,14 @@ export function SanteCultures() {
       <Entete sur="Exploitation · santé des cultures" titre="Santé des parcelles" texte={`Chaque foyer de maladie ou de ravageur est suivi de sa détection à sa guérison : localisation, traitements, contrôles, pertes. Une parcelle infectée est bloquée (aucun nouveau stade ni récolte) jusqu'à sa guérison ; sans traitement sous ${R.incidentJours * 24} heures, elle déclenche une alerte rouge.`}
         action={ecrit && <button className="btn btn-primary" onClick={() => { setSignaler(true); setErr(""); }}><Bug />Signaler une maladie</button>} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Foyers actifs" icone={Bug} valeur={nb(actifs.length)} sous={`${nb(new Set(actifs.map((i) => i.projetId + i.uniteId)).size)} parcelles concernées`} />
-        <Metric label="Infectées non traitées" icone={AlertTriangle} ton="accent" ligne="line-2" valeur={<span className={nonTraites.length ? "text-destructive" : ""}>{nb(nonTraites.length)}</span>} sous={`Alerte après ${R.incidentJours} jour${R.incidentJours > 1 ? "s" : ""} sans traitement`} />
-        <Metric label="Traitements appliqués" icone={SprayCan} ton="chart-4" ligne="line-3" valeur={nb(incidents.reduce((s, i) => s + i.traitements.length, 0))} sous="Inscrits aussi au cahier de culture" />
-        <Metric label="Pertes dues aux maladies" icone={Wheat} ton="success" ligne="line-1" valeur={kg(perte)} sous="Estimées à la clôture des foyers" />
+        <Metric label="Foyers actifs" icone={Bug} valeur={nb(actifs.length)} sous={`${nb(new Set(actifs.map((i) => i.projetId + i.uniteId)).size)} parcelles concernées`}
+          detail={() => ({ texte: "Foyers de maladie ou de ravageurs en cours sur les parcelles.", colonnes: ["Maladie ou ravageur", "Parcelle", "Détecté le", "Gravité", "Surface touchée", "Statut", "Traitements", "Signalé par"], vide: "Aucun foyer actif.", lignes: actifs.map((i) => [i.maladie, nomParcelle(i.projetId, i.uniteId), dateFr(i.detecteLe), i.gravite, `${nb(i.surfacePct)} %`, i.statut.replace("_", " "), i.traitements.length ? i.traitements.map((t) => `${dateFr(t.date)} ${t.produit}`).join(" ; ") : "Aucun", g.nomUser(i.auteurId)]) })} />
+        <Metric label="Infectées non traitées" icone={AlertTriangle} ton="accent" ligne="line-2" valeur={<span className={nonTraites.length ? "text-destructive" : ""}>{nb(nonTraites.length)}</span>} sous={`Alerte après ${R.incidentJours} jour${R.incidentJours > 1 ? "s" : ""} sans traitement`}
+          detail={() => ({ texte: `Foyers détectés depuis au moins ${R.incidentJours} jour${R.incidentJours > 1 ? "s" : ""} sans traitement.`, colonnes: ["Maladie ou ravageur", "Parcelle", "Détecté le", "Jours sans traitement", "Gravité", "Surface touchée", "Signalé par"], vide: "Tous les foyers sont traités.", lignes: nonTraites.map((i) => [i.maladie, nomParcelle(i.projetId, i.uniteId), dateFr(i.detecteLe), <b className="text-destructive">{nb(joursDepuis(i.detecteLe))} j</b>, i.gravite, `${nb(i.surfacePct)} %`, g.nomUser(i.auteurId)]) })} />
+        <Metric label="Traitements appliqués" icone={SprayCan} ton="chart-4" ligne="line-3" valeur={nb(incidents.reduce((s, i) => s + i.traitements.length, 0))} sous="Inscrits aussi au cahier de culture"
+          detail={() => ({ texte: "Chaque traitement appliqué sur les foyers.", colonnes: ["Date", "Produit", "Dose", "Maladie", "Parcelle", "Surface traitée", "Appliqué par"], lignes: incidents.flatMap((i) => i.traitements.map((t) => ({ t, i }))).sort((x, y) => (x.t.date < y.t.date ? 1 : -1)).map(({ t, i }) => [dateFr(t.date), t.produit, t.dose, i.maladie, nomParcelle(i.projetId, i.uniteId), t.surfaceHa ? `${nb(t.surfaceHa)} ha` : "—", g.nomUser(t.parId)]) })} />
+        <Metric label="Pertes dues aux maladies" icone={Wheat} ton="success" ligne="line-1" valeur={kg(perte)} sous="Estimées à la clôture des foyers"
+          detail={() => ({ texte: "Pertes estimées à la clôture de chaque foyer.", colonnes: ["Maladie ou ravageur", "Parcelle", "Détecté le", "Clos le", "Perte"], vide: "Aucune perte déclarée.", lignes: incidents.filter((i) => (i.perteKg ?? 0) > 0).sort((x, y) => (y.perteKg ?? 0) - (x.perteKg ?? 0)).map((i) => [i.maladie, nomParcelle(i.projetId, i.uniteId), dateFr(i.detecteLe), i.clotureLe ? dateFr(i.clotureLe) : "En cours", kg(i.perteKg ?? 0)]), total: `Total ${kg(perte)}` })} />
       </div>
       <Panel titre="État sanitaire par parcelle">
         <div className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-3">

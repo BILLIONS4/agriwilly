@@ -414,7 +414,7 @@ export function Connexion() {
           <form {...formulaire(entrer)} className="mt-8 grid gap-5">
             <div className="field"><span>Qui se connecte ?</span>
               <ChoixPersonne libelle="Qui se connecte ?" valeur={choix} changer={(id) => { setChoix(id); setCode(""); setErreur(""); }}
-                personnes={d.utilisateurs.filter((x) => x.actif).map((x) => ({ id: x.id, nom: x.nom, detail: x.fonction === ROLES[x.role] ? x.fonction : `${x.fonction} · ${ROLES[x.role]}` }))} />
+                personnes={d.utilisateurs.filter((x) => x.actif).map((x) => ({ id: x.id, nom: x.nom, photo: x.photo, detail: x.fonction === ROLES[x.role] ? x.fonction : `${x.fonction} · ${ROLES[x.role]}` }))} />
             </div>
             <div className="field">
               <span className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="cx-code">Code personnel{u ? ` de ${u.nom}` : ""}</label><button type="button" className="text-xs font-semibold text-primary hover:underline" onClick={() => setOubli((o) => !o)} aria-expanded={oubli}>Code oublié ?</button></span>

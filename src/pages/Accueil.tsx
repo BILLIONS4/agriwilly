@@ -10,6 +10,7 @@ import { aller } from "@/lib/router";
 import { CABINET, ouvrirLegal } from "@/components/legal";
 import { Dialog, LogoYapithe, formulaire, envoyer } from "@/components/ui";
 import { BoutonInstaller } from "@/components/pwa";
+import { Avatar } from "@/components/avatar";
 import type { Role, Secteur } from "@/lib/types";
 import logo from "@/assets/chronos-logo.png";
 import { GrueAssistant } from "@/components/grue";
@@ -17,7 +18,6 @@ import { GrueAssistant } from "@/components/grue";
 const SOUVENIR = "chronos-souvenir";
 const VERSION = "2026.12";
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-const initiales = (nom: string) => nom.replace(/^(Dr|M\.|Mme|Mlle)\s+/i, "").split(/[\s-]+/).filter(Boolean).slice(0, 2).map((m) => m[0]?.toUpperCase()).join("");
 const lireSouvenir = () => { try { return JSON.parse(localStorage.getItem(SOUVENIR) ?? "null") as { identifiant: string; profilId?: string } | null; } catch { return null; } };
 
 interface Candidat { profilId: string; userId: string; role: Role; entreprise: string; ville: string; demo: boolean; secteur: Secteur }
@@ -25,6 +25,8 @@ interface Candidat { profilId: string; userId: string; role: Role; entreprise: s
 export function Accueil() {
   const { profils, donneesProfil, connecterDans, chargerDemo, enLigne } = useStore();
   const memo = useMemo(lireSouvenir, []);
+  // photo de profil ajoutée par un utilisateur de démonstration sur cet appareil
+  const photoDemo = (s: Secteur, id: string) => donneesProfil(s === "BTP" ? "E-BTP" : "E-AGR")?.utilisateurs.find((x) => x.id === id)?.photo;
   const [identifiant, setIdentifiant] = useState(memo?.identifiant ?? "");
   const [code, setCode] = useState("");
   const [voir, setVoir] = useState(false);
@@ -162,7 +164,7 @@ export function Accueil() {
                   const actif = prefere === "demo:" + onglet && norm(identifiant) === norm(u.nom);
                   return (
                     <button key={u.id} type="button" className={`chr-profil ${actif ? "actif" : ""}`} onClick={() => choisirTest(onglet, u.nom)} aria-pressed={actif}>
-                      <span className="chr-avatar">{initiales(u.nom)}</span>
+                      <Avatar nom={u.nom} photo={photoDemo(onglet, u.id)} className="chr-avatar" />
                       <span className="min-w-0 flex-1 text-left"><span className="block text-[13px] font-semibold leading-snug">{u.nom}</span><span className="block text-[11.5px] leading-snug text-muted-foreground">{u.fonction}</span></span>
                     </button>
                   );

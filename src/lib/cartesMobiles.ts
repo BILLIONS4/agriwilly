@@ -21,7 +21,7 @@ function etiqueter(t: HTMLTableElement) {
       let etat: string;
       if (vide) etat = "vide";
       else if (!texte && image) etat = "image"; // une vignette (même cliquable) ou une icône seule, en haut de la carte
-      else if (action) etat = "action";
+      else if (action && !(i === 0 && texte && !titre)) etat = "action"; // un nom cliquable en première colonne reste le titre de la carte
       else if (!titre) { etat = "titre"; titre = true; }
       else etat = ++principales < VISIBLES ? "principal" : "secondaire";
       if (cell.dataset.role !== etat) cell.dataset.role = etat;

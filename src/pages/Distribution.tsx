@@ -8,7 +8,7 @@ import { aujourdhui, dateFr, fcfa, kg, pct, devise } from "@/lib/calc";
 import { compresserPhoto } from "@/lib/photo";
 import { ajouterJours } from "@/lib/terrain";
 import { TYPES_CLIENT, prochainNumeroBL, etatLivraison, kgParUnite, pertesTransport, caParMois, parClient, parProduit } from "@/lib/ventes";
-import { Dialog, Field, Metric, Panel, Vide, useToast } from "@/components/ui";
+import { Dialog, Field, Metric, Panel, Tel, Vide, useToast } from "@/components/ui";
 import { Photo } from "@/components/listes";
 import { Entete, Onglets, Colonnes } from "@/pages/Achats";
 import type { Client, Livraison, Recette, TypeClient } from "@/lib/types";
@@ -58,6 +58,7 @@ function Livraisons() {
   const stock = (id: string) => (a?.mouvements ?? []).filter((m) => m.articleId === id).reduce((s, m) => s + (m.sens === "entree" ? m.quantite : -m.quantite), 0);
   const art = (id: string) => a?.articles.find((x) => x.id === id);
   const nomC = (id: string) => clients.find((c) => c.id === id)?.nom ?? "—";
+  const telC = (id: string) => { const t = clients.find((c) => c.id === id)?.telephone; return t ? <Tel n={t} /> : "—"; };
   const nomU = (id?: string) => d.utilisateurs.find((u) => u.id === id)?.nom ?? "—";
   const nomP = (id: string) => d.projets.find((p) => p.id === id)?.nom ?? "—";
   const mois = auj.slice(0, 7), annee = auj.slice(0, 4);
@@ -103,10 +104,14 @@ function Livraisons() {
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Livré ce mois" icone={Truck} valeur={kg(kgMois)} sous={`${nb(livreesMois.length)} livraison${livreesMois.length > 1 ? "s" : ""} · ${fcfa(livreesMois.reduce((s, x) => s + x.reception!.quantite * x.prixUnitaire, 0))}`} />
-        <Metric label="Pertes en transport" icone={AlertTriangle} ton="accent" ligne="line-2" valeur={<span className={chargeAn && pertesAn / chargeAn > 0.05 ? "text-destructive" : ""}>{chargeAn ? pct((pertesAn / chargeAn) * 100, 1) : "—"}</span>} sous={`${kg(pertesAn)} perdus sur ${kg(chargeAn)} chargés en ${annee}`} />
-        <Metric label="Livraisons en retard" icone={Truck} ton="chart-4" ligne="line-3" valeur={<span className={enRetard.length ? "text-destructive" : ""}>{nb(enRetard.length)}</span>} sous={enRetard.length ? `La plus ancienne : ${etatLivraison(enRetard.sort((x, y) => etatLivraison(y, auj).retard - etatLivraison(x, auj).retard)[0], auj).retard} j de retard` : "Aucune livraison en retard"} />
-        <Metric label="En route" icone={Truck} ton="success" ligne="line-1" valeur={nb(enRoute.length)} sous="Chargées, pas encore reçues par le client" />
+        <Metric label="Livré ce mois" icone={Truck} valeur={kg(kgMois)} sous={`${nb(livreesMois.length)} livraison${livreesMois.length > 1 ? "s" : ""} · ${fcfa(livreesMois.reduce((s, x) => s + x.reception!.quantite * x.prixUnitaire, 0))}`}
+          detail={() => ({ colonnes: ["Bon", "Client", "Produit", "Reçu le", "Quantité reçue", "Montant", "Encaissé"], vide: "Aucune livraison reçue ce mois.", lignes: livreesMois.map((x) => [x.numero, nomC(x.clientId), art(x.articleId)?.nom ?? "—", dateFr(x.reception!.le.slice(0, 10)), kg(x.reception!.quantite * kgParUnite(d, x.articleId)), fcfa(x.reception!.quantite * x.prixUnitaire), fcfa(x.reception!.encaisse)]) })} />
+        <Metric label="Pertes en transport" icone={AlertTriangle} ton="accent" ligne="line-2" valeur={<span className={chargeAn && pertesAn / chargeAn > 0.05 ? "text-destructive" : ""}>{chargeAn ? pct((pertesAn / chargeAn) * 100, 1) : "—"}</span>} sous={`${kg(pertesAn)} perdus sur ${kg(chargeAn)} chargés en ${annee}`}
+          detail={() => ({ texte: `Livraisons ${annee} : chargé au magasin contre reçu par le client.`, colonnes: ["Bon", "Client", "Chauffeur", "Chargé", "Reçu", "Perte"], vide: "Aucune livraison reçue cette année.", lignes: [...chargeesAn].sort((x, y) => pertesTransport(y) * kgParUnite(d, y.articleId) - pertesTransport(x) * kgParUnite(d, x.articleId)).map((x) => [x.numero, nomC(x.clientId), x.chauffeur ?? "—", kg(x.chargement!.quantite * kgParUnite(d, x.articleId)), kg(x.reception!.quantite * kgParUnite(d, x.articleId)), pertesTransport(x) > 0 ? <b className="text-destructive">{kg(pertesTransport(x) * kgParUnite(d, x.articleId))}</b> : "—"]) })} />
+        <Metric label="Livraisons en retard" icone={Truck} ton="chart-4" ligne="line-3" valeur={<span className={enRetard.length ? "text-destructive" : ""}>{nb(enRetard.length)}</span>} sous={enRetard.length ? `La plus ancienne : ${etatLivraison(enRetard.sort((x, y) => etatLivraison(y, auj).retard - etatLivraison(x, auj).retard)[0], auj).retard} j de retard` : "Aucune livraison en retard"}
+          detail={() => ({ texte: "Livraisons non reçues après la date prévue : appelez le client ou le chauffeur.", colonnes: [...["Bon", "Client", "Téléphone", "Produit", "Prévue le", "Chauffeur", "État"], "Retard"], vide: "Aucune livraison en retard.", lignes: [...enRetard].sort((x, y) => etatLivraison(y, auj).retard - etatLivraison(x, auj).retard).map((x) => [...((x: Livraison) => [x.numero, nomC(x.clientId), telC(x.clientId), art(x.articleId)?.nom ?? "—", dateFr(x.datePrevue), x.chauffeur ? `${x.chauffeur}${x.vehicule ? " · " + x.vehicule : ""}` : "—", <span className={`tag ${etatLivraison(x, auj).classe}`}>{etatLivraison(x, auj).libelle}</span>])(x), <b className="text-destructive">{etatLivraison(x, auj).retard} j</b>]) })} />
+        <Metric label="En route" icone={Truck} ton="success" ligne="line-1" valeur={nb(enRoute.length)} sous="Chargées, pas encore reçues par le client"
+          detail={() => ({ colonnes: ["Bon", "Client", "Téléphone", "Produit", "Prévue le", "Chauffeur", "État"], vide: "Aucune livraison en route.", lignes: enRoute.map((x: Livraison) => [x.numero, nomC(x.clientId), telC(x.clientId), art(x.articleId)?.nom ?? "—", dateFr(x.datePrevue), x.chauffeur ? `${x.chauffeur}${x.vehicule ? " · " + x.vehicule : ""}` : "—", <span className={`tag ${etatLivraison(x, auj).classe}`}>{etatLivraison(x, auj).libelle}</span>]) })} />
       </div>
       {!lectureSeule && peut.creerLivraison(r) && <div><button className="btn btn-primary" onClick={() => { setErr(""); setF({ client: clients[0]?.id ?? "", projet: "", article: "", quantite: "", prix: "", date: ajouterJours(auj, 1), transporteur: "", vehicule: "", chauffeur: "" }); setNouveau(true); }}><Plus />Nouveau bon de livraison</button></div>}
       <Panel titre={`Bons de livraison · ${nb(liste.length)}`}>
@@ -280,10 +285,14 @@ function ChiffreAffaires() {
         {moi.role === "dg" && !lectureSeule && <button className="btn btn-outline mb-0.5" onClick={() => setObj(objectif ? String(objectif) : "")}><Target />Objectif {annee}</button>}
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label={`Chiffre d'affaires ${annee}`} icone={TrendingUp} valeur={fcfa(ca)} sous={`${kg(kgV)} vendus`} />
-        <Metric label="Objectif" icone={Target} ton="accent" ligne="line-2" valeur={objectif ? <span className={prorata && ca < prorata ? "text-destructive" : "text-success"}>{pct((ca / objectif) * 100)}</span> : "—"} sous={objectif ? `${fcfa(ca)} sur ${fcfa(objectif)}${enCours && prorata ? ` · attendu à date : ${fcfa(prorata)}` : ""}` : "Objectif annuel non fixé par la direction"} />
-        <Metric label="Prix moyen obtenu" icone={Coins} ton="chart-4" ligne="line-3" valeur={kgV ? `${nb(ca / kgV)} ${devise()}/kg` : "—"} sous={ecartPrix !== null ? <span className={ecartPrix < 0 ? "text-destructive" : "text-success"}>{ecartPrix > 0 ? "+" : ""}{pct(ecartPrix, 1)} par rapport au prix prévu</span> : "Pas encore de vente"} />
-        <Metric label="Créances échues" icone={Scale} ton="primary" ligne="line-1" valeur={<span className={echu ? "text-destructive" : ""}>{fcfa(echu)}</span>} sous="Ventes non payées après l'échéance" />
+        <Metric label={`Chiffre d'affaires ${annee}`} icone={TrendingUp} valeur={fcfa(ca)} sous={`${kg(kgV)} vendus`}
+          detail={() => ({ colonnes: ["Mois", "Chiffre d'affaires", "Quantité vendue", "Prix moyen"], lignes: parMois.map((m) => [m.mois.slice(5) + "/" + m.mois.slice(0, 4), fcfa(m.ca), kg(m.kg), m.kg ? `${nb(m.ca / m.kg)} ${devise()}/kg` : "—"]), total: `Total ${fcfa(ca)} · ${kg(kgV)}` })} />
+        <Metric label="Objectif" icone={Target} ton="accent" ligne="line-2" valeur={objectif ? <span className={prorata && ca < prorata ? "text-destructive" : "text-success"}>{pct((ca / objectif) * 100)}</span> : "—"} sous={objectif ? `${fcfa(ca)} sur ${fcfa(objectif)}${enCours && prorata ? ` · attendu à date : ${fcfa(prorata)}` : ""}` : "Objectif annuel non fixé par la direction"}
+          detail={() => ({ colonnes: ["Élément", "Montant"], lignes: [["Objectif de l'année", objectif ? fcfa(objectif) : "Non fixé"], ["Attendu à ce jour (au prorata)", prorata ? fcfa(prorata) : "—"], ["Réalisé", fcfa(ca)], ["Reste à vendre", objectif ? fcfa(Math.max(0, objectif - ca)) : "—"]] })} />
+        <Metric label="Prix moyen obtenu" icone={Coins} ton="chart-4" ligne="line-3" valeur={kgV ? `${nb(ca / kgV)} ${devise()}/kg` : "—"} sous={ecartPrix !== null ? <span className={ecartPrix < 0 ? "text-destructive" : "text-success"}>{ecartPrix > 0 ? "+" : ""}{pct(ecartPrix, 1)} par rapport au prix prévu</span> : "Pas encore de vente"}
+          detail={() => ({ colonnes: ["Produit", "Quantité vendue", "Chiffre d'affaires", "Prix obtenu", "Prix prévu", "Écart"], vide: "Aucune vente.", lignes: produits.map((x) => [x.culture, kg(x.kg), fcfa(x.ca), x.prixKg ? `${nb(x.prixKg)} ${devise()}/kg` : "—", x.prixPrevu ? `${nb(x.prixPrevu)} ${devise()}/kg` : "—", x.ecartPct === null ? "—" : <span className={x.ecartPct < 0 ? "text-destructive font-semibold" : "text-success font-semibold"}>{x.ecartPct > 0 ? "+" : ""}{pct(x.ecartPct, 1)}</span>]) })} />
+        <Metric label="Créances échues" icone={Scale} ton="primary" ligne="line-1" valeur={<span className={echu ? "text-destructive" : ""}>{fcfa(echu)}</span>} sous="Ventes non payées après l'échéance"
+          detail={() => ({ texte: "Clients qui doivent de l'argent après l'échéance : à relancer.", colonnes: ["Client", "Type", "Téléphone", "Vendu", "Reste dû", "Échu"], vide: "Aucune créance échue.", lignes: clients.filter((c) => c.echu > 0).sort((a, b) => b.echu - a.echu).map((c) => { const t = (d.agri?.clients ?? []).find((x) => x.id === c.cle)?.telephone; return [c.nom, c.type ?? "—", t ? <Tel n={t} /> : "—", fcfa(c.ca), fcfa(c.reste), <b className="text-destructive">{fcfa(c.echu)}</b>]; }) })} />
       </div>
       <Panel titre={`Chiffre d'affaires mois par mois · ${annee}`}><div className="p-5"><Colonnes points={parMois.map((m, i) => ({ label: MOIS[i], valeur: m.ca, titre: `${MOIS[i]} ${annee} : ${fcfa(m.ca)} · ${kg(m.kg)}` }))} /></div></Panel>
       <Panel titre="Par client : chiffre d'affaires, encaissement et rentabilité">

@@ -1,5 +1,6 @@
 // Mode « Présenter » : un employé prépare en quelques clics une présentation des données de son entreprise,
 // la projette en plein écran (notes de l'orateur, horloge) et la télécharge en PowerPoint ou en PDF.
+import { useCoucheRetour } from "@/lib/router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Download, FileText, Maximize, Minimize, NotebookText, Presentation as IconePresenter, X, Play } from "lucide-react";
@@ -243,6 +244,7 @@ export async function enPowerPoint(pres: Presentation) {
 
 // ───────────────────────── Diaporama plein écran ─────────────────────────
 export function Diaporama({ pres, fermer, imprimer }: { pres: Presentation; fermer: () => void; imprimer: () => void }) {
+  useCoucheRetour(true, fermer); // le retour du téléphone quitte la présentation
   const [i, setI] = useState(0);
   const [notes, setNotes] = useState(false);
   const [plein, setPlein] = useState(false);

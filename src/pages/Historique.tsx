@@ -9,6 +9,7 @@ import { nomRole } from "@/lib/perm";
 import { voc } from "@/lib/vocab";
 import { telecharger } from "@/lib/telecharger";
 import { Field, Vide } from "@/components/ui";
+import { Avatar } from "@/components/avatar";
 import type { Journal, Role } from "@/lib/types";
 
 type Categorie = "connexion" | "acces" | "validation" | "modification" | "saisie" | "suppression";
@@ -48,7 +49,6 @@ const depuis = (iso: string) => {
   const h = Math.round(m / 60); if (h < 24) return `il y a ${h} h`;
   const j = Math.round(h / 24); return j < 31 ? `il y a ${j} jour${j > 1 ? "s" : ""}` : new Date(iso).toLocaleDateString("fr-FR");
 };
-const initiales = (n: string) => n.replace(/^(Dr|M\.|Mme|Mlle)\s+/i, "").split(/[\s-]+/).filter(Boolean).slice(0, 2).map((m) => m[0]?.toUpperCase()).join("");
 
 export function JournalAudit() {
   const { d } = useStore();
@@ -124,7 +124,7 @@ export function JournalAudit() {
               const actif = personne === x.id;
               return (
                 <button key={x.id} type="button" className={`hist-personne ${actif ? "actif" : ""}`} aria-pressed={actif} onClick={() => { setPersonne(actif ? "" : x.id); setNb(80); }}>
-                  <span className="hist-avatar">{initiales(u.nom)}</span>
+                  <Avatar nom={u.nom} photo={u.photo} className="hist-avatar" />
                   <span className="min-w-0 flex-1 text-left">
                     <span className="block font-semibold leading-snug">{u.nom}</span>
                     <span className="block text-xs leading-snug text-muted-foreground">{nomRole(u.role, d.entreprise.secteur)}{u.actif ? "" : " · accès coupé"}</span>
