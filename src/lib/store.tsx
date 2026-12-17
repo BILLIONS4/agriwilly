@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import type { Donnees, Depense, Avancement, Recette, Projet, Utilisateur, Entreprise, LigneBudget, Secteur, StyleEntreprise, DonneesAgri } from "./types";
 import { REGLES_DEFAUT } from "./types";
 import type { Filiere } from "./filiere";
-import { definirContexte } from "./perm";
+import { definirContexte, nomRole } from "./perm";
 import { donneesDemo, DEMO_REV } from "./seed";
 import { CLES_DEMO, secteurDeCle, normaliser } from "./cles";
 import { aujourdhui, fcfa, definirDevise, exigeDG, depassePoste } from "./calc";
@@ -79,6 +79,8 @@ interface Ctx {
   majEntreprise: (champs: Partial<Entreprise>) => void;
   ajouterUtilisateur: (u: Omit<Utilisateur, "id" | "actif" | "codeHash"> & { code: string }) => Promise<string | null>;
   basculerUtilisateur: (id: string) => void;
+  /** Le DG change le rôle, la fonction ou les projets d'un utilisateur (tracé avec l'avant / après) */
+  modifierUtilisateur: (id: string, champs: Partial<Pick<Utilisateur, "role" | "fonction" | "projets">>) => string | null;
   reinitialiser: () => void;
   /** Vérifie le code d'un utilisateur sans ouvrir de session (confirmation d'une action grave) */
   verifierCodeDe: (userId: string, code: string) => Promise<boolean>;
@@ -89,6 +91,9 @@ interface Ctx {
   /** Achats, fournisseurs, règlements : toute modification passe par le journal d'audit */
   modifier: (action: string, objet: string, detail: string, f: (x: Donnees) => Donnees) => void;
 }
+
+const LIBELLES_PROJET: Record<string, string> = { nom: "Nom", lieu: "Lieu", client: "Client", debutPrevu: "Début prévu", finPrevue: "Fin prévue", montantMarche: "Montant du marché", avenants: "Avenants", prixVenteKg: "Prix de vente au kg", margeVisee: "Marge visée (%)", statut: "Statut", responsableId: "Responsable" };
+const LIBELLES_ENTREPRISE: Record<string, string> = { nom: "Nom", ville: "Ville", devise: "Devise", seuilDoubleValidation: "Seuil de validation du DG", seuilEcartOrange: "Écart orange (%)", seuilEcartRouge: "Écart rouge (%)", seuilIpcRouge: "IPC rouge", margeMasquee: "Marge masquée", telephone: "Téléphone", posteOrange: "Alerte orange poste (%)", posteRouge: "Alerte rouge poste (%)", depassementExigeDG: "Dépassement exige le DG", incidentJours: "Délai de traitement des foyers", prixAnormalPct: "Prix anormal (%)", sansPreuveJours: "Délai pour le justificatif", urgentsSemaine: "Achats urgents par semaine", fournisseurImpaye: "Impayé fournisseur", ecartReceptionPct: "Écart de livraison toléré", style: "Identité visuelle", adaptation: "Adaptation", filiere: "Filière", objectifsCA: "Objectifs de chiffre d'affaires", tresorerieInitiale: "Trésorerie initiale", numeroCnpsEmployeur: "N° CNPS employeur", licence: "Licence" };
 
 const Contexte = createContext<Ctx | null>(null);
 
@@ -145,12 +150,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const api = useMemo<Ctx>(() => {
     // applique une modification et l'inscrit au journal d'audit (non modifiable)
-    const ecrire = (action: string, objet: string, detail: string, f: (x: Donnees) => Donnees) =>
+    const ecrire = (action: string, objet: string, detail: string, f: (x: Donnees) => Donnees, diff?: { avant?: string; apres?: string }) =>
       setD((x) => {
         if (!x) return x;
         const y = f(x);
-        return { ...y, journal: sceller(y.journal, { id: uid("j"), le: new Date().toISOString(), par: moiId ?? "?", action, objet, detail }).slice(0, LIMITE_JOURNAL) };
+        const av = diff && (diff.avant || diff.apres) ? { avant: diff.avant ?? "", apres: diff.apres ?? "" } : {};
+        return { ...y, journal: sceller(y.journal, { id: uid("j"), le: new Date().toISOString(), par: moiId ?? "?", action, objet, detail, ...av }).slice(0, LIMITE_JOURNAL) };
       });
+    // Valeur lisible pour l'historique (avant → après)
+    const lisible = (v: unknown): string => v === undefined || v === null || v === "" ? "—" : typeof v === "boolean" ? (v ? "oui" : "non") : typeof v === "number" ? v.toLocaleString("fr-FR") : Array.isArray(v) ? `${v.length} élément(s)` : typeof v === "object" ? "modifié" : String(v);
+    const ecarts = (ancien: Record<string, unknown>, nouveau: Record<string, unknown>, libelles: Record<string, string> = {}) => {
+      const l = Object.keys(nouveau).filter((k) => JSON.stringify(ancien[k]) !== JSON.stringify(nouveau[k]));
+      return { cles: l, avant: l.map((k) => `${libelles[k] ?? k} : ${lisible(ancien[k])}`).join(" · "), apres: l.map((k) => `${libelles[k] ?? k} : ${lisible(nouveau[k])}`).join(" · ") };
+    };
     const nomProjet = (x: Donnees, id: string) => x.projets.find((p) => p.id === id)?.nom ?? id;
     // Ouvre une session dans n'importe quelle entreprise de l'appareil (page d'accueil : identifiant + code)
     const connecterDans = async (profilId: string, userId: string, code: string) => {
@@ -285,23 +297,48 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return id;
       },
       reviserBudget(projetId, lignes, motif) {
-        ecrire("Budget révisé", d ? nomProjet(d, projetId) : "", motif, (s) => ({ ...s, projets: s.projets.map((p) => (p.id === projetId ? { ...p, budget: lignes, budgetVersion: p.budgetVersion + 1 } : p)) }));
+        const p0 = d?.projets.find((p) => p.id === projetId);
+        const total = (l: LigneBudget[]) => fcfa(l.reduce((t, x) => t + x.montant, 0));
+        ecrire("Budget révisé", d ? nomProjet(d, projetId) : "", motif, (s) => ({ ...s, projets: s.projets.map((p) => (p.id === projetId ? { ...p, budget: lignes, budgetVersion: p.budgetVersion + 1 } : p)) }),
+          p0 ? { avant: `Version ${p0.budgetVersion} · ${total(p0.budget)}`, apres: `Version ${p0.budgetVersion + 1} · ${total(lignes)}` } : undefined);
       },
       majProjet(projetId, champs, motif) {
-        ecrire("Projet modifié", d ? nomProjet(d, projetId) : "", motif, (s) => ({ ...s, projets: s.projets.map((p) => (p.id === projetId ? { ...p, ...champs } : p)) }));
+        const p0 = d?.projets.find((p) => p.id === projetId);
+        const e = p0 ? ecarts(p0 as unknown as Record<string, unknown>, champs as Record<string, unknown>, LIBELLES_PROJET) : null;
+        ecrire("Projet modifié", d ? nomProjet(d, projetId) : "", motif, (s) => ({ ...s, projets: s.projets.map((p) => (p.id === projetId ? { ...p, ...champs } : p)) }), e ?? undefined);
       },
       majEntreprise(champs) {
-        ecrire("Paramètres modifiés", d?.entreprise.nom ?? "", Object.keys(champs).join(", "), (s) => ({ ...s, entreprise: { ...s.entreprise, ...champs } }));
+        const e0 = d?.entreprise;
+        // les règles d'alerte sont un objet : on compare leurs réglages un par un
+        const plats = (x: Record<string, unknown>) => Object.fromEntries(Object.entries(x).flatMap(([k, v]) => (k === "regles" && v && typeof v === "object" ? Object.entries(v as Record<string, unknown>).filter(([kk]) => kk !== "destinataires" && kk !== "envoisHebdo").map(([kk, vv]) => [kk, vv]) : [[k, v]])));
+        const e = e0 ? ecarts(plats(e0 as unknown as Record<string, unknown>), plats(champs as Record<string, unknown>), LIBELLES_ENTREPRISE) : null;
+        ecrire("Paramètres modifiés", d?.entreprise.nom ?? "", e?.cles.length ? e.cles.map((k) => LIBELLES_ENTREPRISE[k] ?? k).join(", ") : Object.keys(champs).join(", "), (s) => ({ ...s, entreprise: { ...s.entreprise, ...champs } }), e?.cles.length ? e : undefined);
+      },
+      modifierUtilisateur(id, champs) {
+        const u0 = d?.utilisateurs.find((x) => x.id === id);
+        if (!d || !u0) return "Utilisateur introuvable.";
+        if (moi?.role !== "dg") return "Seul le directeur général attribue les rôles.";
+        if (id === moi.id && champs.role && champs.role !== "dg") return "Vous ne pouvez pas retirer votre propre rôle de directeur général.";
+        const projetsTxt = (v: Utilisateur["projets"]) => (v === "tous" ? "tous" : v.map((pid) => nomProjet(d, pid)).join(", ") || "aucun");
+        const avant = `${nomRole(u0.role, d.entreprise.secteur)} · ${u0.fonction} · projets : ${projetsTxt(u0.projets)}`;
+        const n = { ...u0, ...champs };
+        const apres = `${nomRole(n.role, d.entreprise.secteur)} · ${n.fonction} · projets : ${projetsTxt(n.projets)}`;
+        if (avant === apres) return null;
+        ecrire("Rôle modifié", u0.nom, "Rôle, fonction ou projets attribués par le DG", (s) => ({ ...s, utilisateurs: s.utilisateurs.map((x) => (x.id === id ? n : x)) }), { avant, apres });
+        return null;
       },
       async ajouterUtilisateur({ code, ...u }) {
         if (!d) return null;
         if (d.utilisateurs.filter((x) => x.actif).length >= d.entreprise.licence.utilisateursMax) return `Votre licence est limitée à ${d.entreprise.licence.utilisateursMax} utilisateurs actifs.`;
         const codeHash = await hacherCode(code);
-        ecrire("Utilisateur créé", u.nom, u.fonction, (s) => ({ ...s, utilisateurs: [...s.utilisateurs, { ...u, codeHash, id: uid("u"), actif: true }] }));
+        ecrire("Utilisateur créé", u.nom, u.fonction, (s) => ({ ...s, utilisateurs: [...s.utilisateurs, { ...u, codeHash, id: uid("u"), actif: true }] }),
+          { apres: `${nomRole(u.role, d.entreprise.secteur)} · projets : ${u.projets === "tous" ? "tous" : u.projets.map((pid) => nomProjet(d, pid)).join(", ") || "aucun"}` });
         return null;
       },
       basculerUtilisateur(id) {
-        ecrire("Accès modifié", d?.utilisateurs.find((u) => u.id === id)?.nom ?? "", "Activation / désactivation", (s) => ({ ...s, utilisateurs: s.utilisateurs.map((u) => (u.id === id ? { ...u, actif: !u.actif } : u)) }));
+        const u0 = d?.utilisateurs.find((u) => u.id === id);
+        ecrire("Accès modifié", u0?.nom ?? "", u0?.actif ? "Accès désactivé" : "Accès réactivé", (s) => ({ ...s, utilisateurs: s.utilisateurs.map((u) => (u.id === id ? { ...u, actif: !u.actif } : u)) }),
+          u0 ? { avant: u0.actif ? "Actif" : "Désactivé", apres: u0.actif ? "Désactivé" : "Actif" } : undefined);
       },
       reinitialiser() { sessionStorage.removeItem(CLE_SESSION); setMoiId(null); setD(null); },
       async verifierCodeDe(userId, code) {

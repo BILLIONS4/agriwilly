@@ -3,11 +3,12 @@
 // intégration avec les autres logiciels, gestion de plusieurs entreprises.
 import type { Donnees, Depense, Poste, Role, Secteur } from "./types";
 
-export type IdModule = "achats" | "magasin" | "mainOeuvre" | "cahier" | "foncier" | "analytique" | "pilotage" | "tresorerie" | "distribution" | "rapports" | "rapportJour";
+export type IdModule = "prospection" | "achats" | "magasin" | "mainOeuvre" | "cahier" | "foncier" | "analytique" | "pilotage" | "tresorerie" | "distribution" | "rapports" | "rapportJour";
 export interface ModuleInfo { id: IdModule; nom: string; description: string; secteurs: Secteur[] }
 
 /** Briques que l'on peut activer ou retirer ; le socle (projets, budget, saisie, validations, journal) reste toujours actif */
 export const MODULES: ModuleInfo[] = [
+  { id: "prospection", nom: "Prospection commerciale", description: "Prospects, contacts, relances, qualifications et conversions ; carte de pénétration et résultats par commercial.", secteurs: ["BTP", "AGRI"] },
   { id: "achats", nom: "Achats et fournisseurs", description: "Demandes d'achat, bons de commande, réception, factures et règlements fournisseurs.", secteurs: ["BTP", "AGRI"] },
   { id: "magasin", nom: "Magasin et stocks", description: "Entrées et sorties, inventaires, alertes de rupture et de péremption.", secteurs: ["BTP", "AGRI"] },
   { id: "rapportJour", nom: "Rapports à envoyer", description: "Rapport du jour et de la semaine par WhatsApp ou e-mail, selon le rôle de chacun.", secteurs: ["BTP", "AGRI"] },
@@ -26,11 +27,11 @@ export const modulesDu = (s: Secteur) => MODULES.filter((m) => m.secteurs.includ
 export const PRESETS: Record<Secteur, { id: string; nom: string; texte: string; modules: IdModule[] }[]> = {
   BTP: [
     { id: "essentiel", nom: "Petite entreprise", texte: "Budget, dépenses et avancement des chantiers. Les achats passent par la caisse du chantier.", modules: ["rapportJour"] },
-    { id: "structure", nom: "Entreprise structurée", texte: "Circuit d'achat complet avec fournisseurs et magasin de chantier.", modules: ["achats", "magasin", "rapportJour"] },
+    { id: "structure", nom: "Entreprise structurée", texte: "Circuit d'achat complet, magasin de chantier et prospection des clients.", modules: ["achats", "magasin", "rapportJour", "prospection"] },
   ],
   AGRI: [
     { id: "essentiel", nom: "Petite exploitation", texte: "Campagnes, dépenses, stades et récoltes, avec le cahier de culture.", modules: ["cahier", "mainOeuvre", "rapportJour"] },
-    { id: "ventes", nom: "Exploitation qui vend", texte: "Ajoute le magasin, les ventes et la trésorerie.", modules: ["cahier", "mainOeuvre", "magasin", "distribution", "tresorerie", "rapportJour", "achats"] },
+    { id: "ventes", nom: "Exploitation qui vend", texte: "Ajoute le magasin, les ventes et la trésorerie.", modules: ["cahier", "mainOeuvre", "magasin", "distribution", "tresorerie", "rapportJour", "achats", "prospection"] },
     { id: "complet", nom: "Agro-industrie", texte: "Toutes les briques : foncier, analytique, centre de pilotage, rapports externes.", modules: MODULES.filter((m) => m.secteurs.includes("AGRI")).map((m) => m.id) },
   ],
 };

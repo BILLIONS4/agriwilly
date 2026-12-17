@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useMouvement } from "./mouvement";
-import { Gauge, Landmark, Truck, Map as MapIcon, Calculator, LayoutDashboard, FolderKanban, Smartphone, CheckCheck, ScrollText, Settings, LogOut, Menu, X, WifiOff, Plus, ShieldAlert, Wallet, Ruler, Receipt, Wheat, ChevronDown, Bell, Printer, Clock3, BellRing, ArrowRight, ArrowLeft, KeyRound, Users, Package, NotebookPen, FileText, Bug, Send, ShoppingCart, History, Store, BarChart3, Presentation as IconePresenter , Keyboard , SlidersHorizontal, House } from "lucide-react";
+import { Gauge, Landmark, Truck, Map as MapIcon, Calculator, LayoutDashboard, FolderKanban, Smartphone, CheckCheck, ScrollText, Settings, LogOut, Menu, X, WifiOff, Plus, ShieldAlert, Wallet, Ruler, Receipt, Wheat, ChevronDown, Bell, Printer, Clock3, BellRing, ArrowRight, ArrowLeft, KeyRound, Users, Package, NotebookPen, FileText, Bug, Send, ShoppingCart, History, Store, BarChart3, Presentation as IconePresenter , Keyboard , SlidersHorizontal, House, Target } from "lucide-react";
 import { Dialog, Pastille, useToast } from "./ui";
 import { BoutonInstaller } from "./pwa";
 import { useTheme } from "@/lib/theme";
@@ -103,6 +103,9 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
       ...(peut.tresorerie(r) ? [{ to: "/app/tresorerie", label: "Trésorerie", icon: Landmark }] : []),
       ...(peut.analytique(r) ? [{ to: "/app/analytique", label: "Comptabilité analytique", icon: Calculator }] : []),
     ] },
+    ...(peut.prospection(r) ? [{ titre: "Commercial", liens: [
+      { to: "/app/prospection", label: r === "commercial" ? "Ma prospection" : "Prospection", icon: Target, sous: [{ to: "/app/prospection", label: "Vue d'ensemble" }, { to: "/app/prospection/carte", label: "Carte de pénétration" }, { to: "/app/prospection/pipeline", label: "Pipeline" }, ...(r !== "commercial" ? [{ to: "/app/prospection/commerciaux", label: "Résultats par commercial" }] : [])] },
+    ] }] : []),
     { titre: "Faits suivis", liens: [
       ...(peut.voirFinances(r) ? [fait("depenses", "Dépenses", Wallet)] : []),
       ...(peut.voirFinances(r) && peut.voirTechnique(r) ? [fait("avancement", v.avancement, Ruler)] : []),
@@ -128,7 +131,7 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
       ...(peut.saisir(r) ? [{ to: "/app/terrain", label: "Saisie terrain", icon: Smartphone }] : []),
       ...(peut.valider(r) ? [{ to: "/app/validations", label: "Validations", icon: CheckCheck }] : []),
       ...(peut.rapportJour(r) ? [{ to: "/app/rapport-", label: "Rapports à envoyer", icon: Send, sous: [{ to: "/app/rapport-jour", label: "Rapport du jour" }, { to: "/app/rapport-semaine", label: "Rapport de la semaine" }] }] : []),
-      ...(peut.voirJournal(r) ? [{ to: "/app/journal", label: "Journal d'audit", icon: ScrollText }] : []),
+      ...(peut.voirJournal(r) ? [{ to: "/app/journal", label: "Historique des modifications", icon: ScrollText }] : []),
       ...(r === "dg" || r === "controleur" ? [{ to: "/app/parametres", label: "Paramètres et accès", icon: Settings }] : []),
       ...(r === "dg" || r === "controleur" ? [{ to: "/app/adapter", label: "Adapter à mon entreprise", icon: SlidersHorizontal }] : []),
     ] },
@@ -151,6 +154,7 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
   const nbNotif = al.filter((a) => a.gravite === "rouge").length + (peut.valider(r) ? attente : 0) + (hebdo ? 1 : 0);
   const mobiles = [
     { to: "/app/aujourdhui", label: "Aujourd'hui", icon: House },
+    ...(r === "commercial" && peut.prospection(r) ? [{ to: "/app/prospection/pipeline", label: "Pipeline", icon: Target }, { to: "/app/prospection/carte", label: "Carte", icon: MapIcon }] : []),
     ...(peut.voirTableauDG(r) ? [{ to: "/app/tableau", label: "Tableau", icon: LayoutDashboard }] : []),
     ...(r === "magasinier" ? [{ to: "/app/magasin", label: "Magasin", icon: Package }] : []),
     ...(agri && r === "conseiller" ? [{ to: "/app/cahier", label: "Cahier", icon: NotebookPen }] : []),

@@ -1,6 +1,6 @@
 import { ReglagesFiliere } from "@/components/filiere";
 import { useState } from "react";
-import { Download, UserPlus, KeyRound, Building2, SlidersHorizontal, RotateCcw, Search, ShieldCheck, ShieldAlert, Lock, Palette, EyeOff, BellRing, FileSpreadsheet, FileArchive, Trash2, Upload } from "lucide-react";
+import { Download, UserPlus, UserCog, KeyRound, Building2, SlidersHorizontal, RotateCcw, ShieldCheck, Lock, Palette, EyeOff, BellRing, FileSpreadsheet, FileArchive, Trash2, Upload } from "lucide-react";
 import { ImportDonnees } from "@/components/importDonnees";
 import { SuppressionEntreprise } from "@/components/suppression";
 import { classeurExcel, archiveCsv } from "@/lib/export";
@@ -10,9 +10,8 @@ import { ActivationCle } from "@/components/licence";
 import { NUANCIER } from "@/lib/style";
 import { problemeCode } from "@/lib/securite";
 import { useStore } from "@/lib/store";
-import { verifierJournal } from "@/lib/sceau";
 import { SEUILS_FIXES_AGRI, seuilsVerrouilles } from "@/lib/seuils";
-import { alertes, dateFr, dateHeureFr, fcfa, devise, regles } from "@/lib/calc";
+import { alertes, dateFr, fcfa, devise, regles } from "@/lib/calc";
 import { peut, ROLES, projetsVisibles, rolesDuSecteur, nomRole, missions, roleLimite } from "@/lib/perm";
 import { Dialog, Field, Panel, Pastille, Vide, useToast } from "@/components/ui";
 import { TableAvancements, TableDepenses } from "@/components/listes";
@@ -73,41 +72,10 @@ function SeuilFixe({ label, valeur }: { label: string; valeur: string }) {
   );
 }
 
-export function JournalAudit() {
-  const { d } = useStore();
-  const [q, setQ] = useState("");
-  const [verif, setVerif] = useState<ReturnType<typeof verifierJournal> | null>(null);
-  if (!d) return null;
-  const nom = (id: string) => d.utilisateurs.find((u) => u.id === id)?.nom ?? id;
-  const lignes = d.journal.filter((j) => !q || `${j.action} ${j.objet} ${j.detail} ${nom(j.par)}`.toLowerCase().includes(q.toLowerCase()));
-  const exporter = () => {
-    const csv = ["Date;Utilisateur;Action;Objet;Détail", ...lignes.map((j) => [j.le, nom(j.par), j.action, j.objet, j.detail].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";"))].join("\n");
-    void telecharger(`journal-audit-${new Date().toISOString().slice(0, 10)}.csv`, new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
-  };
-  return (
-    <div className="space-y-6 page-enter">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><p className="eyebrow">{d.journal.length} opérations tracées</p><h1 className="mt-2 text-2xl font-bold md:text-3xl">Journal d'audit</h1><p className="mt-2 text-sm text-muted-foreground">Chaque création, validation, rejet ou révision est inscrit ici. Rien ne peut y être modifié ni supprimé : chaque opération est scellée par l'empreinte de la précédente.</p></div>
-        <div className="flex flex-wrap gap-2"><button className="btn btn-primary" onClick={() => setVerif(verifierJournal(d.journal))}><ShieldCheck />Vérifier l'intégrité</button><button className="btn btn-outline" onClick={exporter}><Download />Exporter (CSV)</button></div>
-      </div>
-      {verif && (verif.ok ? (
-        <div className="flex gap-3 rounded-lg border border-[color-mix(in_oklch,var(--success)_40%,var(--border))] bg-[color-mix(in_oklch,var(--success)_8%,var(--card))] px-4 py-3 text-sm leading-6"><ShieldCheck size={20} className="mt-0.5 shrink-0 text-success" /><p><b>Journal intact.</b> Les {verif.controlees.toLocaleString("fr-FR")} opérations scellées s'enchaînent sans rupture : aucune n'a été modifiée, supprimée ni insérée après coup. Chaque opération porte l'empreinte SHA-256 de la précédente.</p></div>
-      ) : (
-        <div className="flex gap-3 rounded-lg border border-[color-mix(in_oklch,var(--destructive)_45%,var(--border))] bg-[color-mix(in_oklch,var(--destructive)_8%,var(--card))] px-4 py-3 text-sm leading-6 text-destructive"><ShieldAlert size={20} className="mt-0.5 shrink-0" /><p><b>Rupture de la chaîne détectée.</b> {verif.rupture?.raison} — opération « {verif.rupture?.entree.action} » du {verif.rupture ? dateHeureFr(verif.rupture.entree.le) : ""}. Les données de cet appareil ont été altérées en dehors de l'application : exportez le journal et prévenez l'auditeur.</p></div>
-      ))}
-      <Panel titre={<span className="flex items-center gap-2"><Search size={16} /><input className="input min-h-9 w-72 max-w-full py-1.5 text-sm" placeholder="Rechercher une action, un projet, une personne" value={q} onChange={(e) => setQ(e.target.value)} /></span>}>
-        {lignes.length === 0 ? <Vide titre="Aucun résultat" texte="Modifiez votre recherche." /> : (
-          <div className="scroll-x"><table className="data-table min-w-[760px]"><thead><tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Objet</th><th>Détail</th></tr></thead><tbody>
-            {lignes.slice(0, 300).map((j) => <tr key={j.id}><td className="whitespace-nowrap text-xs tabular">{dateHeureFr(j.le)}</td><td className="text-sm">{nom(j.par)}</td><td className="text-sm font-semibold">{j.action}</td><td className="text-sm">{j.objet}</td><td className="text-sm text-muted-foreground">{j.detail}</td></tr>)}
-          </tbody></table></div>
-        )}
-      </Panel>
-    </div>
-  );
-}
-
 export function Parametres() {
-  const { d, moi, lectureSeule, majEntreprise, ajouterUtilisateur, basculerUtilisateur, reinitialiser, changerCode } = useStore();
+  const { d, moi, lectureSeule, majEntreprise, ajouterUtilisateur, basculerUtilisateur, reinitialiser, changerCode, modifierUtilisateur } = useStore();
+  const [edit, setEdit] = useState<{ id: string; role: Role; fonction: string; projets: string[] } | null>(null);
+  const [errEdit, setErrEdit] = useState("");
   const toast = useToast();
   const [nouv, setNouv] = useState(false);
   const [reset, setReset] = useState(false);
@@ -202,7 +170,7 @@ export function Parametres() {
               <td><p className="font-semibold">{x.nom}</p><p className="text-xs text-muted-foreground">{x.fonction}</p></td>
               <td className="text-sm">{ROLES[x.role]}</td>
               <td className="text-sm">{x.projets === "tous" ? "Tous" : x.projets.map((id) => d.projets.find((p) => p.id === id)?.nom).filter(Boolean).join(", ") || "Aucun"}</td>
-              <td><div className="flex flex-wrap justify-end gap-2">{(dg || x.id === moi.id) && !lectureSeule && x.actif && <button className="btn btn-ghost btn-sm" onClick={() => { setCodeDe(x.id); setNouveauCode(""); setErrCode(""); }}><KeyRound />{x.id === moi.id ? "Changer mon code" : "Nouveau code"}</button>}{dg && x.id !== moi.id ? <button className="btn btn-outline btn-sm" onClick={() => basculerUtilisateur(x.id)}>{x.actif ? "Désactiver" : "Réactiver"}</button> : <span className="tag tag-ok">{x.actif ? "Actif" : "Inactif"}</span>}</div></td>
+              <td><div className="flex flex-wrap justify-end gap-2">{(dg || x.id === moi.id) && !lectureSeule && x.actif && <button className="btn btn-ghost btn-sm" onClick={() => { setCodeDe(x.id); setNouveauCode(""); setErrCode(""); }}><KeyRound />{x.id === moi.id ? "Changer mon code" : "Nouveau code"}</button>}{dg && x.actif && <button className="btn btn-ghost btn-sm" onClick={() => { setEdit({ id: x.id, role: x.role, fonction: x.fonction, projets: x.projets === "tous" ? [] : x.projets }); setErrEdit(""); }}><UserCog />Rôle et projets</button>}{dg && x.id !== moi.id ? <button className="btn btn-outline btn-sm" onClick={() => basculerUtilisateur(x.id)}>{x.actif ? "Désactiver" : "Réactiver"}</button> : <span className="tag tag-ok">{x.actif ? "Actif" : "Inactif"}</span>}</div></td>
             </tr>
           ))}
         </tbody></table></div>
@@ -219,6 +187,27 @@ export function Parametres() {
       </Panel>
       <SuppressionEntreprise ouvert={supprimer} fermer={() => setSupprimer(false)} />
       <ImportDonnees ouvert={importer} fermer={() => setImporter(false)} />
+      <Dialog ouvert={!!edit} fermer={() => setEdit(null)} icone={UserCog} titre={`Rôle de ${d.utilisateurs.find((x) => x.id === edit?.id)?.nom ?? ""}`} sousTitre="Seul le DG attribue les rôles. Le changement s'applique tout de suite et reste dans l'historique, avec l'avant et l'après."
+        pied={<><button className="btn btn-outline" onClick={() => setEdit(null)}>Annuler</button><button className="btn btn-primary" onClick={() => {
+          if (!edit) return;
+          if (roleLimite(edit.role) && !edit.projets.length) { setErrEdit(`Choisissez au moins un ${e.secteur === "AGRI" ? "projet ou campagne" : "chantier"}.`); return; }
+          const m = modifierUtilisateur(edit.id, { role: edit.role, fonction: edit.fonction.trim() || nomRole(edit.role, e.secteur), projets: roleLimite(edit.role) ? edit.projets : "tous" });
+          if (m) { setErrEdit(m); return; }
+          setEdit(null); toast("Rôle enregistré. Le changement est inscrit dans l'historique.");
+        }}>Enregistrer</button></>}>
+        {edit && <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Rôle"><select className="input" value={edit.role} disabled={edit.id === moi.id} onChange={(x) => setEdit({ ...edit, role: x.target.value as Role })}>{rolesDuSecteur(e.secteur).map((k) => <option key={k} value={k}>{nomRole(k, e.secteur)}</option>)}</select></Field>
+          <Field label="Fonction"><input className="input" value={edit.fonction} onChange={(x) => setEdit({ ...edit, fonction: x.target.value })} /></Field>
+          <p className="rounded-md bg-secondary px-3 py-2.5 text-xs leading-5 text-muted-foreground sm:col-span-2"><b className="text-foreground">{nomRole(edit.role, e.secteur)} :</b> {missions(e.secteur)[edit.role]}</p>
+          {edit.id === moi.id && <p className="text-xs text-muted-foreground sm:col-span-2">Vous gardez votre rôle de directeur général : vous pouvez seulement changer votre fonction.</p>}
+          {roleLimite(edit.role) ? (
+            <div className="sm:col-span-2"><p className="field mb-2"><span>Projets attribués</span></p><div className="grid gap-2 sm:grid-cols-2">
+              {d.projets.map((p) => <label key={p.id} className="flex items-center gap-2 rounded-md border p-2.5 text-sm"><input type="checkbox" checked={edit.projets.includes(p.id)} onChange={(x) => setEdit({ ...edit, projets: x.target.checked ? [...edit.projets, p.id] : edit.projets.filter((i) => i !== p.id) })} />{p.nom}</label>)}
+            </div></div>
+          ) : <p className="text-sm text-muted-foreground sm:col-span-2">Ce rôle voit tous les {e.secteur === "AGRI" ? "projets et campagnes" : "chantiers"} de l'entreprise.</p>}
+          {errEdit && <p className="text-sm font-semibold text-destructive sm:col-span-2">{errEdit}</p>}
+        </div>}
+      </Dialog>
       <Dialog ouvert={nouv} fermer={() => setNouv(false)} icone={UserPlus} titre="Ajouter un utilisateur" sousTitre="Chaque personne a son propre accès : on sait toujours qui a saisi et qui a validé." pied={<><button className="btn btn-outline" onClick={() => setNouv(false)}>Annuler</button><button className="btn btn-primary" onClick={creer}>Créer l'accès</button></>}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Nom complet"><input className="input" value={u.nom} onChange={(x) => setU({ ...u, nom: x.target.value })} /></Field>

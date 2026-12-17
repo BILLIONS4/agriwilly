@@ -1,4 +1,5 @@
 // Restitution des données d'une entreprise (droit à la portabilité) : classeur Excel et fichiers CSV
+import { ETAPES, etapeDe, suivi } from "./prospection";
 import { extrasPourExport } from "./adaptation";
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
@@ -23,6 +24,10 @@ export function tables(d: Donnees): { nom: string; lignes: Ligne[] }[] {
     { nom: "Recettes", lignes: d.recettes.map((x) => ({ Date: x.date, Projet: d.projets.find((p) => p.id === x.projetId)?.nom ?? "", Type: x.type, Libellé: x.libelle, Montant: x.montant, Encaissé: x.encaisse, "Quantité kg": x.quantiteKg ?? "", Échéance: x.echeance ?? "", ...extrasPourExport(d, "recette", x.extra) })) },
     { nom: "Journal d'audit", lignes: d.journal.map((j) => ({ "Date et heure": j.le, Par: nomP(d, j.par), Action: j.action, Objet: j.objet, Détail: j.detail })) },
   ];
+  if (d.prospects?.length) t.push(
+    { nom: "Prospects", lignes: d.prospects.map((x) => ({ "Réf.": x.ref, Prospect: x.nom, Catégorie: x.categorie, Type: x.type, Interlocuteur: x.interlocuteur ?? "", Téléphone: x.telephone ?? "", Région: x.region, Ville: x.ville, Quartier: x.quartier ?? "", Commercial: nomP(d, x.commercialId), Source: x.source ?? "", "Identifié le": x.identifieLe, "Étape atteinte": ETAPES[etapeDe(x)], Situation: suivi(x).texte, Potentiel: x.potentiel ?? "", "Montant converti": x.actions.find((a) => a.type === "conversion")?.montant ?? "", Perdu: x.perdu?.motif ?? "" })) },
+    { nom: "Actions commerciales", lignes: d.prospects.flatMap((x) => x.actions.map((a) => ({ Date: a.date, Prospect: x.nom, Action: a.type, Canal: a.canal ?? "", Abouti: a.abouti === undefined ? "" : a.abouti ? "Oui" : "Non", Résultat: a.issue ?? "", Montant: a.montant ?? "", Note: a.note ?? "", "Prochaine action": a.prochaine ? `${a.prochaine.objet} le ${a.prochaine.date}` : "", Par: nomP(d, a.par) }))) },
+  );
   const nomF = (id?: string) => (d.fournisseurs ?? []).find((f) => f.id === id)?.nom ?? "";
   t.push(
     { nom: "Fournisseurs", lignes: (d.fournisseurs ?? []).map((f) => ({ Nom: f.nom, Type: f.type, Téléphone: f.telephone, "E-mail": f.email ?? "", Quartier: f.quartier, "Note moyenne": f.notes.length ? Math.round((f.notes.reduce((s, n) => s + n.etoiles, 0) / f.notes.length) * 10) / 10 : "", Actif: f.actif ? "Oui" : "Non" })) },

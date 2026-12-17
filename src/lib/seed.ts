@@ -7,6 +7,7 @@ import { CLES_DEMO } from "./cles";
 import { lireCsv, exploitationDe, campagnesDe } from "./importCsv";
 import { scellerTout } from "./sceau";
 import { CSV_AGRI } from "./fichierAgri";
+import { VILLES, type Prospect, type ActionCommerciale, type TypeAction } from "./prospection";
 
 // Étapes de culture par défaut : définies avec les filières, reprises ici pour les modules qui les importent encore
 export { STADES_AGRI } from "./filiere";
@@ -240,7 +241,8 @@ export function donneesDemo(secteur: Secteur): Donnees {
   const destinataires: Destinataire[] = utilisateurs.filter((u) => voletDe[u.role] && u.id !== "u2").map((u, i) => ({ id: `dst-${u.id}`, nom: `${u.nom} (${u.fonction})`, telephone: `+237 6${(77 + i * 3) % 100} ${String(100 + i * 37).padStart(3, "0")} ${String(210 + i * 41).slice(0, 3)}`, projets: u.projets, volet: voletDe[u.role]!, utilisateurId: u.id }));
   destinataires.push({ id: "dst-associe", nom: "M. Ndzana (associé)", telephone: "+237 699 00 11 22", email: "associe@exemple.cm", projets: "tous", volet: "direction" });
   const regles: ReglesAlerte = { ...REGLES_DEFAUT, ...(entreprise.regles ?? {}), destinataires: [...(entreprise.regles?.destinataires ?? []), ...destinataires] };
-  return { version: 1, entreprise: { ...entreprise, ...tresorerie, regles, demoRev: DEMO_REV }, utilisateurs, projets, depenses, avancements, recettes, journal: scellerTout(journal), agri, achats: ach.achats, fournisseurs: ach.fournisseurs };
+  const prospects = prospectsDemo(secteur);
+  return { version: 1, entreprise: { ...entreprise, ...tresorerie, regles, demoRev: DEMO_REV }, utilisateurs, projets, depenses, avancements, recettes, journal: scellerTout(journal), agri, achats: ach.achats, fournisseurs: ach.fournisseurs, prospects };
 }
 
 // Démonstration des modules agricoles : journaliers, prestataires, magasin, cahier de culture
@@ -465,6 +467,8 @@ export const UTILISATEURS_DEMO: Record<Secteur, Donnees["utilisateurs"]> = {
     { id: "u9", nom: "Didier Fotso", fonction: "Conducteur de travaux", role: "chef_exploitation", code: CODE_DEMO, projets: "tous", actif: true },
     { id: "u8", nom: "Clarisse Mbarga", fonction: "Comptable", role: "comptable", code: CODE_DEMO, projets: "tous", actif: true },
     { id: "u10", nom: "Hamidou Bouba", fonction: "Magasinier", role: "magasinier", code: CODE_DEMO, projets: "tous", actif: true },
+    { id: "u12", nom: "Nadège Ekotto", fonction: "Chargée d'affaires", role: "commercial", code: CODE_DEMO, projets: "tous", actif: true },
+    { id: "u13", nom: "Brice Ndjock", fonction: "Chargé d'affaires", role: "commercial", code: CODE_DEMO, projets: "tous", actif: true },
     { id: "u5", nom: "Yapithe & Partners", fonction: "Auditeur (lecture seule)", role: "auditeur", code: CODE_DEMO, projets: "tous", actif: true },
   ],
   AGRI: [
@@ -476,12 +480,14 @@ export const UTILISATEURS_DEMO: Record<Secteur, Donnees["utilisateurs"]> = {
     { id: "u7", nom: "Paul Atangana", fonction: "Chef d'équipe", role: "chef_terrain", code: CODE_DEMO, projets: ["P6"], actif: true },
     { id: "u10", nom: "Rosine Abega", fonction: "Magasinière", role: "magasinier", code: CODE_DEMO, projets: "tous", actif: true },
     { id: "u11", nom: "Dr Samuel Tchinda", fonction: "Vétérinaire et conseiller agricole (externe)", role: "conseiller", code: CODE_DEMO, projets: ["P3", "P4"], actif: true },
+    { id: "u12", nom: "Franck Mbida", fonction: "Commercial", role: "commercial", code: CODE_DEMO, projets: "tous", actif: true },
+    { id: "u13", nom: "Solange Ateba", fonction: "Commerciale", role: "commercial", code: CODE_DEMO, projets: "tous", actif: true },
     { id: "u5", nom: "Yapithe & Partners", fonction: "Auditeur (lecture seule)", role: "auditeur", code: CODE_DEMO, projets: "tous", actif: true },
   ],
 };
 export const CODES_DEMO: Record<string, string> = new Proxy({}, { get: () => CODE_DEMO });
 /** Révision des démonstrations : une démo enregistrée sur l'appareil avec une révision plus ancienne est rechargée à neuf */
-export const DEMO_REV = 7; // 7 : destinataires du rapport de la semaine
+export const DEMO_REV = 8; // 8 : prospection commerciale (commerciaux et prospects)
 
 // ═══════════ Achats, fournisseurs et stock de démonstration ═══════════
 import type { Achat, Fournisseur, Reglement, Paiement } from "./types";
@@ -569,4 +575,70 @@ function achatsDemo(secteur: Secteur, projets: Projet[], depenses: Depense[]): {
   A({ pid: "P3", ui: 1, art: "a2", des: "Urée 46 %", um: "sac", qd: 10, pu: 21000, frs: "g1", dem: "2026-12-08", souhait: "2026-12-12", par: "u4", motif: "Deuxième apport d'azote" });
   A({ pid: "P4", ui: 0, art: "a4", des: "Emamectine benzoate", um: "litre", qd: 4, pu: 14000, frs: "g2", dem: "2026-12-07", souhait: "2026-12-10", par: "u4", urgent: true, motif: "Traitement contre la chenille", valide: ["u9", "2026-12-08"] });
   return { achats, fournisseurs, articles: [], mouvements: [] };
+}
+
+
+// ── Prospection commerciale : prospects fictifs, répartis sur plusieurs villes, à toutes les étapes ──
+function prospectsDemo(secteur: Secteur): Prospect[] {
+  let g = secteur === "BTP" ? 101 : 202;
+  const r = () => ((g = (g * 16807) % 2147483647) / 2147483647);
+  const choix = <T,>(l: readonly T[]) => l[Math.floor(r() * l.length)];
+  const auj = new Date();
+  const jour = (dec: number) => new Date(auj.getTime() - dec * 86400000).toISOString().slice(0, 10);
+  const btp = secteur === "BTP";
+  const cibles: [string, string, string[]][] = btp
+    ? [["Particuliers et promoteurs", "Promoteur immobilier", ["Résidences", "Immobilière", "Habitat", "Les Jardins"]], ["Entreprises et collectivités", "Entreprise", ["Brasserie", "Logistique", "Industries", "Négoce"]], ["Entreprises et collectivités", "Administration", ["Mairie", "Délégation", "Hôpital", "Lycée"]], ["Hôtellerie et restauration", "Hôtel", ["Hôtel", "Résidence hôtelière"]], ["Particuliers et promoteurs", "Particulier", ["Villa", "Duplex"]]]
+    : [["Grande distribution", "Supermarché", ["Supermarché", "Marché moderne"]], ["Grande distribution", "Grossiste", ["Grossiste", "Dépôt", "Centrale d'achat"]], ["Hôtellerie et restauration", "Hôtel", ["Hôtel", "Résidence"]], ["Hôtellerie et restauration", "Restaurant", ["Restaurant", "Maquis"]], ["Industrie et transformation", "Transformateur", ["Conserverie", "Jus", "Agro-transformation"]], ["Entreprises et collectivités", "Établissement scolaire", ["Collège", "Internat"]]];
+  const noms = ["Le Wouri", "Les Palmiers", "La Sanaga", "Le Baobab", "Mont Fébé", "La Colline", "Le Manguier", "Les Cocotiers", "Étoile", "Horizon", "Kilimandjaro", "La Source", "Le Phare", "Bel Air", "Atlantique", "Sahel", "Mungo", "Nyong", "Bénoué", "Lac Bleu", "Akwa Palace", "Plateau", "Bonapriso", "Savane", "Équateur", "Rocher", "Panorama", "Océane", "Grand Nord", "Lumière"];
+  const lieux: [string, number][] = [["Douala", 15], ["Yaoundé", 13], ["Bafoussam", 4], ["Kribi", 3], ["Limbé", 2], ["Buea", 2], ["Edéa", 2], ["Bamenda", 2], ["Garoua", 2], ["Ngaoundéré", 1], ["Bertoua", 1], ["Ebolowa", 1], ["Maroua", 1], ["Dschang", 1], ["Kumba", 1]];
+  const villes = lieux.flatMap(([v, n]) => Array(n).fill(v) as string[]);
+  const prenoms = ["M. Fouda", "Mme Ngo Bilong", "M. Tchatchoua", "Mme Abena", "M. Moussa", "Mme Etoundi", "M. Kamdem", "Mme Njoya", "M. Ayissi", "Mme Bella", "M. Djoumessi", "Mme Mvondo"];
+  const commerciaux = ["u12", "u13"];
+  const out: Prospect[] = [];
+  const N = 52;
+  for (let i = 0; i < N; i++) {
+    const [categorie, type, mots] = choix(cibles);
+    const ville = choix(villes);
+    const v = VILLES[ville];
+    const quartier = v.quartiers ? choix(Object.keys(v.quartiers)) : undefined;
+    const base = quartier ? v.quartiers![quartier] : v.pos;
+    const position: [number, number] = [+(base[0] + (r() - 0.5) * (quartier ? 0.012 : 0.03)).toFixed(5), +(base[1] + (r() - 0.5) * (quartier ? 0.012 : 0.03)).toFixed(5)];
+    const commercialId = ville === "Yaoundé" || ville === "Bertoua" || ville === "Ebolowa" || ville === "Garoua" || ville === "Maroua" || ville === "Ngaoundéré" ? "u13" : choix(commerciaux);
+    const debut = 5 + Math.floor(r() * 150);
+    const potentiel = Math.round((btp ? 8 + r() * 120 : 1.5 + r() * 18)) * (btp ? 1_000_000 : 100_000);
+    const p: Prospect = {
+      id: `pr${i + 1}`, ref: `PRO-${auj.getFullYear()}-${String(i + 1).padStart(3, "0")}`,
+      nom: `${choix(mots)} ${noms[i % noms.length]}`, categorie, type, interlocuteur: choix(prenoms),
+      telephone: `+237 6${String(50 + Math.floor(r() * 49))} ${String(Math.floor(r() * 90) + 10)} ${String(Math.floor(r() * 90) + 10)} ${String(Math.floor(r() * 90) + 10)}`,
+      region: v.region, ville, quartier, position, commercialId, source: choix(["Prospection terrain", "Recommandation", "Salon et événement", "Appel entrant", "Réseaux sociaux", "Fichier de prospects"]),
+      identifieLe: jour(debut), potentiel, actions: [],
+    };
+    // progression dans l'entonnoir : beaucoup d'identifications, de moins en moins de conversions
+    const x = r();
+    const cible = x < 0.18 ? 0 : x < 0.42 ? 1 : x < 0.62 ? 2 : x < 0.8 ? 3 : 4;
+    let t = debut;
+    let k = 0;
+    const act = (type: TypeAction, extra: Partial<ActionCommerciale>) => {
+      t = Math.max(1, t - (3 + Math.floor(r() * 14)));
+      p.actions.push({ id: `${p.id}-a${++k}`, type, date: jour(t), par: commercialId, canal: choix(["Visite sur site", "Appel téléphonique", "WhatsApp", "Rendez-vous au bureau", "Courriel"]), ...extra });
+    };
+    const prochaine = (objet: string) => {
+      // certaines actions sont en retard, d'autres aujourd'hui ou à venir
+      const y = r();
+      const dec = y < 0.28 ? -(1 + Math.floor(r() * 12)) : y < 0.38 ? 0 : y < 0.45 ? -(50 + Math.floor(r() * 20)) : 1 + Math.floor(r() * 12);
+      return { objet, date: new Date(auj.getTime() + dec * 86400000).toISOString().slice(0, 10) };
+    };
+    if (cible === 0 && r() < 0.6) p.actions = [];
+    if (cible >= 1) act("contact", { abouti: r() < 0.8, note: "Présentation de l'offre", prochaine: cible === 1 ? prochaine(r() < 0.5 ? "Relance téléphonique" : "Rendez-vous de présentation") : undefined });
+    if (cible >= 2) act("relance", { abouti: r() < 0.75, note: "Envoi du devis et des références", prochaine: cible === 2 ? prochaine(r() < 0.5 ? "Relance devis" : "Visite de qualification") : undefined });
+    if (cible >= 3) {
+      const pos = cible === 4 || r() < 0.75;
+      act("qualification", { issue: pos ? "positive" : "negative", note: pos ? "Besoin confirmé, budget disponible" : "Pas de budget cette année", prochaine: cible === 3 && pos ? prochaine("Négociation et signature") : undefined });
+      if (!pos && r() < 0.6) p.perdu = { le: p.actions[p.actions.length - 1].date, motif: "Pas de budget cette année" };
+    }
+    if (cible === 4) act("conversion", { montant: Math.round(potentiel * (0.3 + r() * 0.5) / 10000) * 10000, note: btp ? "Marché signé" : "Première commande livrée" });
+    if (cible === 1 && r() < 0.12) p.perdu = { le: p.actions[0].date, motif: "Déjà engagé avec un concurrent" };
+    out.push(p);
+  }
+  return out;
 }

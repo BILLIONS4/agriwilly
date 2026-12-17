@@ -20,6 +20,7 @@ const Analytique = lazy(() => import("@/pages/Analytique").then((m) => ({ defaul
 const CentrePilotage = lazy(() => import("@/pages/Pilotage").then((m) => ({ default: m.CentrePilotage })));
 const Tresorerie = lazy(() => import("@/pages/Tresorerie").then((m) => ({ default: m.Tresorerie })));
 const Distribution = lazy(() => import("@/pages/Distribution").then((m) => ({ default: m.Distribution })));
+const Prospection = lazy(() => import("@/pages/Prospection").then((m) => ({ default: m.Prospection })));
 const Aujourdhui = lazy(() => import("@/pages/Aujourdhui").then((m) => ({ default: m.Aujourdhui })));
 const RapportSemaine = lazy(() => import("@/pages/RapportSemaine").then((m) => ({ default: m.RapportSemaine })));
 const RapportJour = lazy(() => import("@/pages/RapportJour").then((m) => ({ default: m.RapportJour })));
@@ -34,7 +35,7 @@ const ProjetDetail = lazy(() => import("@/pages/ProjetDetail").then((m) => ({ de
 const Terrain = lazy(() => import("@/pages/Terrain").then((m) => ({ default: m.Terrain })));
 const Validations = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.Validations })));
 const Alertes = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.Alertes })));
-const JournalAudit = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.JournalAudit })));
+const JournalAudit = lazy(() => import("@/pages/Historique").then((m) => ({ default: m.JournalAudit })));
 const Parametres = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.Parametres })));
 const Adapter = lazy(() => import("@/pages/Adapter").then((m) => ({ default: m.Adapter })));
 const Registre = lazy(() => import("@/pages/Faits").then((m) => ({ default: m.Registre })));
@@ -117,6 +118,7 @@ function Routes() {
   else if (route === "/app/rapport-jour" && peut.rapportJour(r)) page = <RapportJour />;
   else if (route === "/app/rapport-semaine" && peut.rapportJour(r)) page = <RapportSemaine />;
   else if (route === "/app/aujourdhui") page = <Aujourdhui />;
+  else if (/^\/app\/prospection(\/(carte|pipeline|commerciaux))?$/.test(route) && peut.prospection(r)) page = <Prospection key={route} vue={(route.split("/")[3] as "carte" | "pipeline" | "commerciaux" | undefined) ?? "ensemble"} />;
   else if (agri && route === "/app/rapports" && peut.rapports(r)) page = <Rapports />;
   else if (route === "/app/terrain" && peut.saisir(r)) page = <Terrain />;
   else if (route === "/app/validations" && peut.valider(r)) page = <Validations />;

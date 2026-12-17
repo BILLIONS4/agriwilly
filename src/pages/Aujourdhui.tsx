@@ -1,7 +1,7 @@
 // « Aujourd'hui » : l'écran d'arrivée sur téléphone. Pour chaque rôle, l'essentiel seulement :
 // trois chiffres, ce qui attend une action (validation en un geste), et les actions rapides du terrain.
 import { useState, type ReactNode } from "react";
-import { Wallet, Ruler, ShoppingCart, Users, ScanLine, Package, Send, LayoutDashboard, NotebookPen, CheckCheck, Check, X, ChevronRight, Camera, WifiOff, TriangleAlert, PartyPopper, MapPin, Siren } from "lucide-react";
+import { History, Phone, Target, UserPlus, Map as MapIcon, Wallet, Ruler, ShoppingCart, Users, ScanLine, Package, Send, LayoutDashboard, NotebookPen, CheckCheck, Check, X, ChevronRight, Camera, WifiOff, TriangleAlert, PartyPopper, MapPin, Siren } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { peut, projetsVisibles, roleLimite } from "@/lib/perm";
 import { indicateurs, alertes, exigeDG, depassePoste, fcfa, dateFr } from "@/lib/calc";
@@ -11,6 +11,7 @@ import { voc } from "@/lib/vocab";
 import { aller } from "@/lib/router";
 import { Dialog, Field, useToast } from "@/components/ui";
 import { Scanner, ouvrirMouvement } from "@/components/scanner";
+import { prospectsVisibles, suivi, etapeDe, converti, ETAPES, ETATS_SUIVI, ouvrirFicheProspect, nouveauProspect } from "@/lib/prospection";
 import type { Avancement, Depense } from "@/lib/types";
 
 interface Chiffre { label: string; valeur: string; detail?: string; href?: string; ton?: "bon" | "alerte" | "neutre" }
@@ -57,6 +58,11 @@ export function Aujourdhui() {
   const mesAttentes = d.depenses.filter((x) => x.auteurId === moi.id && x.statut === "en_attente").length + d.avancements.filter((x) => x.auteurId === moi.id && x.statut === "en_attente").length;
   const aPayer = d.depenses.filter((x) => x.statut === "validee" && (x.regle ?? x.montant) < x.montant);
 
+  // Prospection : mes prospects et les actions du jour (commercial)
+  const mesProspects = peut.prospection(r) ? prospectsVisibles(d, moi.id, r).filter((p) => r !== "commercial" || p.commercialId === moi.id) : [];
+  const mesActifs = mesProspects.filter((p) => !converti(p) && !p.perdu);
+  const aRelancer = r === "commercial" ? mesActifs.map((p) => ({ p, s: suivi(p) })).filter((x) => x.s.etat === "retard" || x.s.etat === "aujourdhui" || x.s.etat === "sans_action").sort((a, b) => (b.s.retard ?? -1) - (a.s.retard ?? -1)) : [];
+
   // Trois chiffres, choisis selon le rôle
   const chiffres: Chiffre[] = [];
   if (peut.voirMarge(r)) {
@@ -64,6 +70,10 @@ export function Aujourdhui() {
     chiffres.push({ label: "Marge à terminaison", valeur: court(marge), detail: `${actifs.length} ${v.projets.toLowerCase()} en cours`, href: kpi("marge"), ton: marge < 0 ? "alerte" : "bon" });
     chiffres.push({ label: "Dépensé (validé)", valeur: court(somme((x) => x.reel)), detail: `sur ${court(somme((x) => x.budget))} de budget`, href: kpi("cout") });
     chiffres.push(peut.voirVentes(r) ? { label: "Créances clients", valeur: court(somme((x) => x.creances)), detail: "facturé non encaissé", href: kpi("creances") } : { label: "Alertes rouges", valeur: String(al.filter((a) => a.gravite === "rouge").length), href: "#/app/alertes", ton: "alerte" });
+  } else if (r === "commercial") {
+    chiffres.push({ label: "Mes prospects actifs", valeur: String(mesActifs.length), detail: `${mesProspects.length} identifiés au total`, href: "#/app/prospection/pipeline" });
+    chiffres.push({ label: "À faire aujourd'hui", valeur: String(aRelancer.length), detail: "actions du jour ou en retard", href: "#/app/prospection/pipeline", ton: aRelancer.length ? "alerte" : "bon" });
+    chiffres.push({ label: "Converti", valeur: court(mesProspects.reduce((t, p) => t + (converti(p)?.montant ?? 0), 0)), detail: `${mesProspects.filter((p) => converti(p)).length} client${mesProspects.filter((p) => converti(p)).length > 1 ? "s" : ""} gagné${mesProspects.filter((p) => converti(p)).length > 1 ? "s" : ""}`, href: "#/app/prospection", ton: "bon" });
   } else if (r === "comptable") {
     chiffres.push({ label: "À payer", valeur: court(aPayer.reduce((s, x) => s + x.montant - (x.regle ?? x.montant), 0)), detail: `${aPayer.length} dépense${aPayer.length > 1 ? "s" : ""} validée${aPayer.length > 1 ? "s" : ""}`, href: "#/app/f/depenses/registre", ton: aPayer.length ? "alerte" : "bon" });
     chiffres.push({ label: "Créances clients", valeur: court(somme((x) => x.creances)), detail: "facturé non encaissé", href: kpi("creances") });
@@ -88,6 +98,7 @@ export function Aujourdhui() {
     if (agri && peut.pointer(r)) actions.push({ label: "Pointer", texte: "Présence des journaliers", icone: Users, faire: () => aller("/app/main-oeuvre") });
     if (agri && peut.declarerAccident(r)) actions.push({ label: "Accident", texte: "Déclarer une blessure", icone: Siren, faire: () => { sessionStorage.setItem("ppm-accident", "1"); aller("/app/main-oeuvre"); } });
     if (agri && peut.ecrireCahier(r)) actions.push({ label: "Cahier de culture", texte: "Pluie, maladie, traitement", icone: NotebookPen, faire: () => aller("/app/cahier") });
+    if (r === "commercial" && peut.saisirProspection(r)) actions.push({ label: "Nouveau prospect", texte: "Identifier un client potentiel", icone: UserPlus, faire: nouveauProspect, ton: "principal" }, { label: "Mon pipeline", texte: "Contacts, relances, conversions", icone: Target, faire: () => aller("/app/prospection/pipeline") }, { label: "Carte", texte: "Mes prospects autour de moi", icone: MapIcon, faire: () => aller("/app/prospection/carte") });
     if (peut.rapportJour(r)) actions.push({ label: "Rapport du jour", texte: "WhatsApp ou e-mail", icone: Send, faire: () => aller("/app/rapport-jour") });
   }
   if (peut.voirTableauDG(r)) actions.push({ label: "Tableau complet", texte: "Graphiques et détails", icone: LayoutDashboard, faire: () => aller("/app/tableau") });
@@ -164,6 +175,14 @@ export function Aujourdhui() {
             <Carte key={x.id} haut={<><span>{nomP(x.projetId)}</span><span>Rejetée</span></>} titre={x.libelle} montant={fcfa(x.montant)} ton="alerte"
               bas={<>Motif : {x.motifRejet ?? "non précisé"}</>} actions={!lectureSeule && peut.saisir(r) ? <button className="ajd-oui" onClick={() => ouvrirSaisie("depense")}><Camera size={19} />Refaire la saisie</button> : undefined} />
           ))}
+          {aRelancer.slice(0, 5).map(({ p, s: sv }) => {
+            const tel = p.telephone?.replace(/[^\d+]/g, "");
+            return (
+              <Carte key={p.id} haut={<><span>{ETAPES[etapeDe(p)]} · {p.ville}</span><span>{ETATS_SUIVI[sv.etat].nom}</span></>} titre={p.nom} ton={sv.etat === "retard" ? "alerte" : undefined}
+                bas={<>{sv.texte}{p.interlocuteur ? ` · ${p.interlocuteur}` : ""}</>}
+                actions={<>{tel && <a className="ajd-non !text-foreground !bg-muted" href={`tel:${tel}`}><Phone size={19} />Appeler</a>}<button className="ajd-oui" onClick={() => ouvrirFicheProspect(p.id)}><Target size={19} />Ouvrir la fiche</button></>} />
+            );
+          })}
           {r === "comptable" && aPayer.slice(0, 3).map((x) => (
             <Carte key={x.id} haut={<><span>{nomP(x.projetId)}</span><span>{dateFr(x.date)}</span></>} titre={x.libelle} montant={fcfa(x.montant - (x.regle ?? x.montant))} bas={<>À payer{x.fournisseur ? ` à ${x.fournisseur}` : ""}</>}
               actions={<button className="ajd-oui" onClick={() => aller("/app/f/depenses/registre")}><Wallet size={19} />Ouvrir le registre</button>} />
@@ -176,11 +195,33 @@ export function Aujourdhui() {
             <Carte key={a.id} haut={<><span>{nomP(a.projetId)}</span><span className="inline-flex items-center gap-1"><TriangleAlert size={13} />Alerte</span></>} titre={a.titre} ton="alerte" bas={<>{a.decision}</>}
               actions={<button className="ajd-oui" onClick={() => aller("/app/alertes")}>Voir l'alerte</button>} />
           ))}
-          {aFaire === 0 && !mesRejets.length && !(r === "comptable" && aPayer.length) && !(r === "magasinier" && (ruptures.length || bas.length)) && !al.some((a) => a.gravite === "rouge") && (
+          {aFaire === 0 && !aRelancer.length && !mesRejets.length && !(r === "comptable" && aPayer.length) && !(r === "magasinier" && (ruptures.length || bas.length)) && !al.some((a) => a.gravite === "rouge") && (
             <p className="ajd-vide"><PartyPopper size={22} />Rien ne vous attend pour l'instant.{mesAttentes ? ` ${mesAttentes} de vos saisies sont en cours de validation.` : ""}</p>
           )}
         </div>
       </section>
+
+      {peut.voirJournal(r) && (() => {
+        // ce que l'équipe a fait depuis hier (hors connexions), le plus récent d'abord
+        const hier = new Date(Date.now() - 2 * 86400000).toISOString();
+        const recents = d.journal.filter((j) => j.par !== moi.id && j.le >= hier && !j.action.startsWith("Connexion")).slice(0, 5);
+        return (
+          <section aria-labelledby="ajd-equipe">
+            <h2 id="ajd-equipe" className="ajd-h2"><History size={17} />Activité de l'équipe</h2>
+            {recents.length === 0 ? <p className="ajd-vide">Aucune opération de l'équipe depuis hier.</p> : (
+              <ol className="ajd-activite">
+                {recents.map((j) => (
+                  <li key={j.id}>
+                    <span className="ajd-activite-heure tabular">{new Date(j.le).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span>
+                    <span className="min-w-0"><b>{nomUser(j.par) || "Système"}</b> · {j.action}{j.objet ? ` · ${j.objet}` : ""}{(j.avant || j.apres) && <span className="block text-xs text-muted-foreground">{j.avant ? `${j.avant} → ` : ""}{j.apres}</span>}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <a href="#/app/journal" className="ajd-lien mt-3"><History size={18} />Tout l'historique des modifications<ChevronRight size={16} /></a>
+          </section>
+        );
+      })()}
 
       <Scanner ouvert={scan} fermer={() => setScan(false)} />
       <Dialog ouvert={!!confirmer} fermer={() => setConfirmer(null)} icone={CheckCheck} titre="Confirmer la validation" sousTitre={confirmer ? confirmer.libelle : ""}

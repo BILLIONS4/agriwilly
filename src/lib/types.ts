@@ -1,8 +1,9 @@
 import type { Adaptation } from "./adaptation";
+import type { Prospect } from "./prospection";
 // Modèle de données du cœur commun (voir supabase/schema.sql pour la version serveur)
 import type { Filiere } from "./filiere";
 export type Secteur = "BTP" | "AGRI";
-export type Role = "dg" | "controleur" | "comptable" | "chef_exploitation" | "chef_terrain" | "magasinier" | "conseiller" | "auditeur";
+export type Role = "dg" | "controleur" | "comptable" | "chef_exploitation" | "chef_terrain" | "magasinier" | "conseiller" | "auditeur" | "commercial";
 export type Statut = "en_attente" | "validee" | "rejetee" | "annulee";
 export type Poste = "main_oeuvre" | "materiaux" | "materiel" | "sous_traitance" | "transport" | "frais_generaux";
 export type Paiement = "especes" | "banque" | "mobile_money" | "cheque";
@@ -172,6 +173,9 @@ export interface Journal {
   action: string;
   objet: string;
   detail: string;
+  /** Modification : valeur avant et valeur après (scellées avec l'entrée) */
+  avant?: string;
+  apres?: string;
   /** Chaîne de hachage : empreinte de l'entrée (h) et de l'entrée précédente (p). Toute modification casse la chaîne. */
   h?: string;
   p?: string;
@@ -328,6 +332,7 @@ export interface Donnees {
   avancements: Avancement[];
   recettes: Recette[];
   journal: Journal[];
+  prospects?: Prospect[]; // prospection commerciale
   agri?: DonneesAgri; // modules d'exploitation ; en BTP, seul le magasin (articles, mouvements) est utilisé
   achats?: Achat[];
   fournisseurs?: Fournisseur[];

@@ -920,3 +920,171 @@ a.ajd-chiffre:active { transform: scale(.98); }
   .filtres .select-field, .filtres .input { width: auto; min-width: 128px; min-height: 42px; }
   .filtres .recherche input { width: 210px !important; }
 }
+
+/* « Aujourd'hui » : activité de l'équipe */
+.ajd-activite { display: grid; gap: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--card); overflow: hidden; }
+.ajd-activite li { display: flex; gap: 12px; padding: 11px 14px; font-size: 13.5px; line-height: 1.45; }
+.ajd-activite li + li { border-top: 1px solid var(--border); }
+.ajd-activite-heure { flex: none; width: 42px; font-size: 12.5px; font-weight: 700; color: var(--muted-foreground); padding-top: 1px; }
+
+/* ===== Historique des modifications ===== */
+.hist-verif { display: flex; gap: 12px; align-items: flex-start; border-radius: 12px; padding: 12px 16px; font-size: 14px; line-height: 1.55; border: 1px solid; }
+.hist-verif.ok { color: var(--foreground); border-color: color-mix(in oklch, var(--success, #23874f) 40%, var(--border)); background: color-mix(in oklch, var(--success, #23874f) 8%, var(--card)); }
+.hist-verif.ok svg { color: var(--success, #23874f); flex: none; margin-top: 2px; }
+.hist-verif.ko { color: var(--destructive); border-color: color-mix(in oklch, var(--destructive) 45%, var(--border)); background: color-mix(in oklch, var(--destructive) 8%, var(--card)); }
+.hist-verif.ko svg { flex: none; margin-top: 2px; }
+.hist-personnes { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.hist-personne { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); text-align: left; transition: border-color .15s, background .15s; }
+.hist-personne:hover { border-color: color-mix(in oklch, var(--primary) 50%, var(--border)); }
+.hist-personne.actif { border-color: var(--primary); background: color-mix(in oklch, var(--primary) 7%, var(--card)); }
+.hist-avatar { flex: none; width: 36px; height: 36px; border-radius: 999px; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #1d6b47, #c97a3f); }
+.hist-sensibles { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.hist-sensibles input { width: 16px; height: 16px; accent-color: var(--primary); }
+.hist-jour { position: sticky; top: 64px; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 6px 0; margin-bottom: 8px; font-size: 13px; font-weight: 800; text-transform: capitalize; background: var(--background); }
+.hist-jour span { font-size: 11.5px; font-weight: 700; color: var(--muted-foreground); background: var(--muted); border-radius: 999px; padding: 1px 8px; }
+.hist-liste { display: grid; gap: 8px; }
+.hist-ligne { display: flex; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); }
+.hist-icone { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--hist-c); background: color-mix(in oklch, var(--hist-c) 13%, var(--card)); }
+.hist-saisie { --hist-c: #2f6fa3; }
+.hist-validation { --hist-c: #23874f; }
+.hist-modification { --hist-c: #b7791f; }
+.hist-acces { --hist-c: #7a4fb0; }
+.hist-suppression { --hist-c: #c8553d; }
+.hist-connexion { --hist-c: #6b7a73; }
+.hist-tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; }
+.hist-heure { font-weight: 700; color: var(--muted-foreground); }
+.hist-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #8a5a12; background: color-mix(in oklch, #d39a2c 18%, var(--card)); }
+html[data-theme="vert"] .hist-tag { color: #f0c779; }
+.hist-action { margin-top: 3px; font-size: 14.5px; line-height: 1.45; }
+.hist-detail { margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.hist-diff { margin-top: 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: stretch; }
+.hist-diff p { border-radius: 10px; padding: 8px 10px; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; background: var(--muted); }
+.hist-diff p:last-child { background: color-mix(in oklch, var(--primary) 9%, var(--card)); }
+.hist-diff p span { display: block; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); margin-bottom: 2px; }
+.hist-fleche { align-self: center; color: var(--muted-foreground); }
+@media (max-width: 640px) {
+  .hist-personnes { display: flex; overflow-x: auto; gap: 8px; margin-right: -20px; padding-right: 20px; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .hist-personne { flex: 0 0 236px; scroll-snap-align: start; }
+  .hist-diff { grid-template-columns: minmax(0, 1fr); }
+  .hist-fleche { transform: rotate(90deg); justify-self: center; }
+  .hist-jour { top: 56px; }
+}
+@media print { .hist-jour { position: static; } }
+
+.tag-info { background: color-mix(in oklch, #2f6fa3 12%, var(--card)); color: #2f6fa3; }
+.tag-neutre { background: var(--muted); color: var(--muted-foreground); }
+html[data-theme="vert"] .tag-info { color: #8cc3ec; }
+
+/* ===== Carte interactive ===== */
+.carte-i { position: relative; overflow: hidden; border-radius: 16px; border: 1px solid var(--border); background: #e9ece6; touch-action: none; user-select: none; }
+.carte-i-zone { position: absolute; inset: 0; cursor: grab; }
+.carte-i-zone:active { cursor: grabbing; }
+.carte-i-zone.sans-fond { background: radial-gradient(120% 90% at 30% 40%, #eef2ec 0%, #e3e8e2 100%); }
+.carte-i-tuiles { position: absolute; inset: 0; overflow: hidden; }
+.carte-i-tuiles img { position: absolute; max-width: none; filter: grayscale(.85) saturate(.6) contrast(.92) brightness(1.06); pointer-events: none; opacity: 0; transition: opacity .25s; }
+.carte-i-tuiles img.ok { opacity: 1; }
+html[data-theme="vert"] .carte-i-tuiles img { filter: grayscale(1) invert(.92) hue-rotate(180deg) brightness(.92) contrast(.9); }
+html[data-theme="vert"] .carte-i { background: #142019; }
+html[data-theme="vert"] .carte-i-zone.sans-fond { background: radial-gradient(120% 90% at 30% 40%, #18271f 0%, #111b15 100%); }
+.carte-i-svg { position: absolute; inset: 0; overflow: visible; }
+.carte-i-cmr { fill: rgba(255,255,255,.55); stroke: #1d6b47; stroke-width: 2; stroke-linejoin: round; }
+.avec-fond .carte-i-cmr { fill: rgba(29,107,71,.045); }
+.carte-i-voisin { fill: rgba(0,0,0,.035); stroke: #9aa59d; stroke-width: 1; stroke-dasharray: 4 3; }
+.avec-fond .carte-i-voisin { fill: rgba(0,0,0,.06); }
+html[data-theme="vert"] .carte-i-cmr { fill: rgba(255,255,255,.05); stroke: #5fc38f; }
+html[data-theme="vert"] .carte-i-voisin { fill: rgba(0,0,0,.18); stroke: #3d5146; }
+.carte-i-bulle, .carte-i-point { cursor: pointer; }
+.carte-i-bulle:hover circle:nth-child(2) { opacity: 1; }
+.carte-i-point:hover circle:last-of-type { stroke-width: 3; }
+.carte-i-valeur { font-size: 12.5px; font-weight: 800; fill: #fff; pointer-events: none; font-variant-numeric: tabular-nums; }
+.carte-i-nom { font-size: 12px; font-weight: 700; fill: #1f2a24; paint-order: stroke; stroke: rgba(255,255,255,.92); stroke-width: 3.5px; stroke-linejoin: round; pointer-events: none; }
+.carte-i-nom.petit { font-size: 11px; font-weight: 600; }
+html[data-theme="vert"] .carte-i-nom { fill: #e8f1ec; stroke: rgba(12,22,17,.9); }
+.carte-i-bulle-info { position: absolute; transform: translate(-50%, calc(-100% - 8px)); max-width: 280px; padding: 8px 11px; border-radius: 10px; background: #13261d; color: #fff; font-size: 12.5px; line-height: 1.4; box-shadow: 0 10px 24px -10px rgba(0,0,0,.5); pointer-events: none; z-index: 3; }
+.carte-i-bulle-info b { display: block; font-size: 13px; }
+.carte-i-bulle-info span { display: block; opacity: .82; }
+.carte-i-controles { position: absolute; top: 12px; right: 12px; display: grid; gap: 6px; z-index: 2; }
+.carte-i-controles button { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; background: var(--card); border: 1px solid var(--border); color: var(--foreground); box-shadow: 0 4px 12px -6px rgba(0,0,0,.3); }
+.carte-i-controles button.actif { color: var(--primary); }
+.carte-i-niveau { position: absolute; top: 12px; left: 12px; z-index: 2; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--card); border: 1px solid var(--border); color: var(--muted-foreground); }
+.carte-i-credit { position: absolute; right: 8px; bottom: 6px; z-index: 2; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; color: #4b5650; background: rgba(255,255,255,.75); }
+html[data-theme="vert"] .carte-i-credit { color: #b9c7bf; background: rgba(0,0,0,.45); }
+
+/* ===== Prospection ===== */
+.pros-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.pros-kpi { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+.pros-kpi-label { font-size: 12.5px; font-weight: 600; color: var(--muted-foreground); }
+.pros-kpi-valeur { font-size: 26px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pros-kpi-detail { font-size: 12px; color: var(--muted-foreground); }
+.pros-entonnoir { display: grid; gap: 10px; }
+.pros-etape { display: grid; grid-template-columns: minmax(110px, 150px) minmax(0, 1fr) auto; align-items: center; gap: 12px; font-size: 13.5px; }
+.pros-etape-nom { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.pros-etape-nom i, .pros-legende i, .pros-onglets-etapes i, .pros-colonne h3 i { display: inline-block; width: 10px; height: 10px; border-radius: 999px; flex: none; }
+.pros-etape-barre { height: 22px; border-radius: 7px; background: var(--muted); overflow: hidden; }
+.pros-etape-barre span { display: block; height: 100%; border-radius: 7px; transition: width .5s ease; }
+.pros-etape-val { font-weight: 800; text-align: right; min-width: 72px; }
+.pros-etape-val small { font-weight: 600; color: var(--muted-foreground); font-size: 11.5px; }
+.pros-cat-barre { position: relative; display: block; height: 10px; border-radius: 999px; background: var(--muted); overflow: hidden; }
+.pros-cat-barre span { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: color-mix(in oklch, #2f6fa3 35%, var(--card)); }
+.pros-cat-barre span.conv { background: #1f8a52; }
+.pros-ligne { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); text-align: left; }
+.pros-ligne:hover { border-color: color-mix(in oklch, var(--primary) 45%, var(--border)); }
+.pros-pastille { width: 10px; height: 10px; border-radius: 999px; flex: none; }
+.pros-carte { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.pros-carte-carte { display: grid; gap: 10px; min-width: 0; }
+.pros-carte-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.pros-legende { position: absolute; left: 12px; bottom: 30px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px 12px; max-width: calc(100% - 80px); padding: 8px 10px; border-radius: 10px; background: color-mix(in oklch, var(--card) 92%, transparent); border: 1px solid var(--border); font-size: 11.5px; font-weight: 600; }
+.pros-legende span { display: inline-flex; align-items: center; gap: 6px; }
+.pros-legende i.anneau { background: transparent; border: 2px dashed #c8553d; width: 12px; height: 12px; }
+.pros-carte-zones { max-height: min(68vh, 640px); overflow: auto; }
+.pros-carte-zones .panel-head { position: sticky; top: 0; z-index: 1; background: var(--card); flex-wrap: wrap; gap: 8px; }
+.pros-zones { display: grid; }
+.pros-zones li + li { border-top: 1px solid var(--border); }
+.pros-zones button { display: flex; gap: 12px; width: 100%; padding: 11px 16px; text-align: left; }
+.pros-zones button:hover { background: var(--muted); }
+.pros-zone-rang { flex: none; width: 24px; height: 24px; border-radius: 999px; display: grid; place-items: center; font-size: 11.5px; font-weight: 800; background: var(--muted); color: var(--muted-foreground); }
+.pros-zone-barre { display: flex; height: 8px; margin: 6px 0 4px; border-radius: 999px; overflow: hidden; background: var(--muted); }
+.pros-onglets-etapes { display: none; }
+.pros-pipeline { display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 6px; }
+.pros-colonne { display: grid; align-content: start; gap: 10px; padding: 10px; border-radius: 14px; background: color-mix(in oklch, var(--muted) 70%, var(--background)); min-width: 0; }
+.pros-colonne h3 { display: flex; align-items: center; gap: 8px; padding: 2px 4px; font-size: 13.5px; font-weight: 800; }
+.pros-colonne h3 span { margin-left: auto; font-size: 12px; color: var(--muted-foreground); }
+.pros-carte-p { display: flex; flex-direction: column; gap: 3px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); text-align: left; font-size: 13.5px; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+.pros-carte-p:hover { border-color: color-mix(in oklch, var(--primary) 45%, var(--border)); }
+.pros-progres { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; counter-reset: e; }
+.pros-progres li { display: grid; justify-items: center; gap: 3px; text-align: center; padding: 8px 4px; border-radius: 12px; background: var(--muted); font-size: 12px; color: var(--muted-foreground); }
+.pros-progres li span { width: 26px; height: 26px; border-radius: 999px; display: grid; place-items: center; font-weight: 800; background: var(--card); border: 2px solid var(--border); }
+.pros-progres li.fait { background: color-mix(in oklch, var(--c) 11%, var(--card)); color: var(--foreground); }
+.pros-progres li.fait span { background: var(--c); border-color: var(--c); color: #fff; }
+.pros-progres li b { font-size: 12px; line-height: 1.25; }
+.pros-progres li small { font-size: 11px; color: var(--muted-foreground); }
+.pros-infos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 18px; font-size: 14px; }
+.pros-infos dt { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground); }
+.pros-infos dd { margin-top: 2px; line-height: 1.45; }
+.pros-boutons-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pros-timeline { display: grid; gap: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.pros-timeline li { display: flex; gap: 12px; padding: 10px 12px; font-size: 13.5px; line-height: 1.45; }
+.pros-timeline li + li { border-top: 1px solid var(--border); }
+.pros-timeline-date { flex: none; width: 84px; font-size: 12.5px; font-weight: 700; color: var(--muted-foreground); }
+.pros-doublon { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; font-weight: 600; color: #8a5a12; background: color-mix(in oklch, #d39a2c 14%, var(--card)); }
+@media (max-width: 1100px) { .pros-carte { grid-template-columns: minmax(0, 1fr); } .pros-carte-zones { max-height: none; } }
+@media (max-width: 640px) {
+  .pros-onglets-etapes { display: flex; gap: 6px; overflow-x: auto; margin-right: -20px; padding-right: 20px; scrollbar-width: none; }
+  .pros-onglets-etapes button { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); font-size: 13px; font-weight: 700; }
+  .pros-onglets-etapes button b { font-size: 12px; color: var(--muted-foreground); }
+  .pros-onglets-etapes button.actif { border-color: var(--primary); background: color-mix(in oklch, var(--primary) 8%, var(--card)); }
+  .pros-pipeline { display: block; overflow: visible; }
+  .pros-colonne { display: none; background: transparent; padding: 0; }
+  .pros-colonne.visible { display: grid; }
+  .pros-colonne h3 { display: none; }
+  .pros-progres { grid-template-columns: repeat(5, minmax(56px, 1fr)); overflow-x: auto; }
+  .pros-progres li b { font-size: 10.5px; }
+  .pros-etape { grid-template-columns: minmax(0, 1fr) auto; }
+  .pros-etape-barre { grid-column: 1 / -1; order: 3; height: 14px; }
+  .pros-legende { bottom: 28px; font-size: 10.5px; }
+  .carte-i-controles button { width: 44px; height: 44px; }
+}
+.carte-i-repere text { font-size: 11.5px; font-weight: 700; fill: #5b665f; paint-order: stroke; stroke: rgba(255,255,255,.9); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.carte-i-repere circle { fill: #5b665f; }
+.carte-i-repere.quartier text { font-size: 11px; font-weight: 600; font-style: italic; fill: #7c867f; letter-spacing: .02em; }
+html[data-theme="vert"] .carte-i-repere text { fill: #a9b8b0; stroke: rgba(12,22,17,.9); }

@@ -11,6 +11,7 @@ const ROLES_BTP: Record<Role, string> = {
   magasinier: "Magasinier",
   conseiller: "Bureau de contrôle (externe)",
   auditeur: "Auditeur (lecture seule)",
+  commercial: "Commercial",
 };
 const ROLES_AGRI: Record<Role, string> = {
   dg: "Exploitant agricole",
@@ -21,6 +22,7 @@ const ROLES_AGRI: Record<Role, string> = {
   magasinier: "Magasinier agricole",
   conseiller: "Vétérinaire / conseiller externe",
   auditeur: "Auditeur (lecture seule)",
+  commercial: "Commercial",
 };
 // Ce que chaque rôle fait, affiché lors de la création d'un accès
 export const MISSIONS_AGRI: Record<Role, string> = {
@@ -32,6 +34,7 @@ export const MISSIONS_AGRI: Record<Role, string> = {
   magasinier: "Entrées et sorties d'intrants et de récolte, inventaires, alertes de péremption et de rupture.",
   conseiller: "Enregistre ses visites, traitements et recommandations sur les parcelles qu'il suit.",
   auditeur: "Consulte tout, ne modifie rien.",
+  commercial: "Identifie les acheteurs, les contacte, les relance et convertit les ventes. Voit ses prospects uniquement.",
 };
 
 export const MISSIONS_BTP: Record<Role, string> = {
@@ -43,11 +46,12 @@ export const MISSIONS_BTP: Record<Role, string> = {
   magasinier: "Réceptionne les livraisons, tient le stock du chantier (entrées et sorties).",
   conseiller: "Visite et observe les chantiers qu'il suit.",
   auditeur: "Consulte tout, ne modifie rien.",
+  commercial: "Identifie les clients potentiels, les contacte, les relance et décroche les marchés. Voit ses prospects uniquement.",
 };
 export const missions = (s: Secteur) => (s === "AGRI" ? MISSIONS_AGRI : MISSIONS_BTP);
 
 // Rôles proposés à la création d'un accès, selon le secteur du profil
-export const rolesDuSecteur = (s: Secteur): Role[] => (s === "AGRI" ? ["dg", "controleur", "comptable", "chef_exploitation", "chef_terrain", "magasinier", "conseiller", "auditeur"] : ["dg", "controleur", "comptable", "chef_exploitation", "chef_terrain", "magasinier", "auditeur"]);
+export const rolesDuSecteur = (s: Secteur): Role[] => (s === "AGRI" ? ["dg", "controleur", "comptable", "chef_exploitation", "chef_terrain", "magasinier", "commercial", "conseiller", "auditeur"] : ["dg", "controleur", "comptable", "chef_exploitation", "chef_terrain", "magasinier", "commercial", "auditeur"]);
 
 // Contexte du profil connecté (secteur, réglages de confidentialité), fixé par le store
 let ctx: { secteur: Secteur; margeMasquee: boolean; adaptation?: Adaptation } = { secteur: "BTP", margeMasquee: false };
@@ -77,7 +81,7 @@ export const peut = {
   /** Faits financiers (dépenses, ventes) et faits techniques (avancement, récoltes) */
   voirFinances: (r: Role) => droit(r, "voirFinances", parmi(r, "dg", "controleur", "auditeur", "comptable", "chef_exploitation", "chef_terrain")),
   voirVentes: (r: Role) => droit(r, "voirVentes", parmi(r, "dg", "controleur", "auditeur", "comptable")),
-  voirTechnique: (r: Role) => !parmi(r, "comptable", "magasinier"),
+  voirTechnique: (r: Role) => !parmi(r, "comptable", "magasinier", "commercial"),
   voirAnalyses: (r: Role) => parmi(r, "dg", "controleur", "auditeur", "comptable", "chef_exploitation"),
   // Modules agricoles
   mainOeuvre: (r: Role) => mod("mainOeuvre") && parmi(r, "chef_terrain", "chef_exploitation", "controleur", "comptable", "dg", "auditeur"),
@@ -86,14 +90,14 @@ export const peut = {
   payer: (r: Role) => parmi(r, "comptable", "controleur"),
   magasin: (r: Role) => mod("magasin") && (parmi(r, "magasinier", "chef_exploitation", "controleur", "dg", "auditeur") || (!agri() && r === "chef_terrain")),
   mouvementStock: (r: Role) => mod("magasin") && parmi(r, "magasinier", "chef_exploitation"),
-  cahier: (r: Role) => mod("cahier") && !parmi(r, "comptable", "magasinier"),
+  cahier: (r: Role) => mod("cahier") && !parmi(r, "comptable", "magasinier", "commercial"),
   ecrireCahier: (r: Role) => mod("cahier") && parmi(r, "chef_terrain", "chef_exploitation", "conseiller", "controleur"),
   rapports: (r: Role) => mod("rapports") && parmi(r, "dg", "controleur", "comptable", "auditeur"),
   masquerMarge: (r: Role) => r === "dg",
   /** Rapport du jour envoyé par WhatsApp ou e-mail */
   rapportJour: (r: Role) => mod("rapportJour") && parmi(r, "dg", "controleur", "chef_exploitation"),
   // Achats et fournisseurs (cycle en 7 étapes, séparation des tâches)
-  achats: (r: Role) => mod("achats") && r !== "conseiller",
+  achats: (r: Role) => mod("achats") && r !== "conseiller" && r !== "commercial",
   demanderAchat: (r: Role) => mod("achats") && (parmi(r, "chef_terrain", "chef_exploitation", "magasinier", "controleur") || (r === "dg" && !agri())),
   validerAchat: (r: Role) => parmi(r, "dg", "controleur", "chef_exploitation"),
   commander: (r: Role) => parmi(r, "comptable", "controleur", "dg"),
@@ -102,7 +106,7 @@ export const peut = {
   payerFournisseur: (r: Role) => parmi(r, "comptable", "controleur"),
   gererFournisseurs: (r: Role) => parmi(r, "dg", "controleur", "comptable", "chef_exploitation"),
   noterFournisseur: (r: Role) => parmi(r, "chef_terrain", "chef_exploitation", "magasinier", "controleur"),
-  historique: (r: Role) => r !== "conseiller" && r !== "magasinier",
+  historique: (r: Role) => r !== "conseiller" && r !== "magasinier" && r !== "commercial",
   // Cahier des charges Agriculture : foncier, équipes, analytique, centre de pilotage
   voirFoncier: (_r: Role) => agri() && mod("foncier"),
   gererFoncier: (r: Role) => agri() && mod("foncier") && parmi(r, "dg", "controleur", "chef_exploitation"),
@@ -125,6 +129,9 @@ export const peut = {
   confirmerLivraison: (r: Role) => agri() && mod("distribution") && parmi(r, "dg", "comptable", "chef_exploitation", "controleur"),
   voirCA: (r: Role) => agri() && (peut.voirMarge(r) || r === "comptable"),
   validerInventaire: (r: Role) => agri() && parmi(r, "dg", "controleur", "chef_exploitation"),
+  // Prospection commerciale (le commercial ne voit que ses prospects)
+  prospection: (r: Role) => mod("prospection") && parmi(r, "dg", "controleur", "commercial", "auditeur"),
+  saisirProspection: (r: Role) => mod("prospection") && parmi(r, "commercial", "dg", "controleur"),
 };
 
 /** Rôles limités à leurs projets / parcelles attribués */
@@ -133,7 +140,7 @@ export const projetsVisibles = (u: Utilisateur, projets: Projet[]) => (u.projets
 
 /** Page d'arrivée de chaque rôle après connexion */
 export const accueilRole = (r: Role) =>
-  peut.voirTableauDG(r) ? "/app/tableau" : r === "magasinier" ? "/app/magasin" : r === "conseiller" ? "/app/cahier" : r === "comptable" ? "/app/f/depenses/registre" : peut.saisir(r) ? "/app/terrain" : "/app/projets";
+  peut.voirTableauDG(r) ? "/app/tableau" : r === "commercial" ? (peut.prospection(r) ? "/app/prospection" : "/app/projets") : r === "magasinier" ? "/app/magasin" : r === "conseiller" ? "/app/cahier" : r === "comptable" ? "/app/f/depenses/registre" : peut.saisir(r) ? "/app/terrain" : "/app/projets";
 
 /** Rôles qui peuvent présenter les données de l'entreprise (mode Présenter) */
 export const peutPresenter = (r: Role) => ["dg", "controleur", "comptable", "chef_exploitation", "chef_terrain", "auditeur"].includes(r);

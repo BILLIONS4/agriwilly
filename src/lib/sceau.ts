@@ -38,7 +38,8 @@ export function sha256(texte: string): string {
   return [...H].map((x) => x.toString(16).padStart(8, "0")).join("");
 }
 
-const contenu = (e: Journal, prec: string) => [prec, e.id, e.le, e.par, e.action, e.objet, e.detail].join("␟");
+// avant / après ne sont ajoutés à l'empreinte que s'ils existent : les entrées anciennes gardent leur empreinte
+const contenu = (e: Journal, prec: string) => [prec, e.id, e.le, e.par, e.action, e.objet, e.detail, ...(e.avant !== undefined || e.apres !== undefined ? [e.avant ?? "", e.apres ?? ""] : [])].join("␟");
 export const GENESE = "0".repeat(64);
 
 /** Ajoute une entrée en tête du journal (le plus récent d'abord), scellée à la précédente */
