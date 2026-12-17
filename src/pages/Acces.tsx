@@ -191,7 +191,7 @@ export function EspaceEntreprise({ secteur }: { secteur?: Secteur }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-6"><div className="flex items-center gap-4"><button className="btn-retour" onClick={() => retour(secteur ? "/acces" : "/")} title="Revenir à la page précédente"><ArrowLeft /><span className="hidden sm:inline">Retour</span></button><a href="#/" aria-label="Page d'accueil"><Brand /></a></div><BoutonInstaller className="btn btn-outline btn-sm" /></header>
+      <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-6"><div className="flex items-center gap-4"><button className="btn-retour" onClick={() => retour(secteur ? "/acces" : "/")} title="Revenir à la page précédente"><ArrowLeft /><span className="hidden sm:inline">Retour</span></button></div><BoutonInstaller className="btn btn-outline btn-sm" /></header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 pb-12 page-enter" key={secteur ?? "choix"}>
         {!secteur ? (
           <>
@@ -284,7 +284,7 @@ export function Activation({ secteurChoisi }: { secteurChoisi?: Secteur }) {
   const demo = (s: Secteur) => { chargerDemo(s); toast(`Démonstration ${voc(s).espace} ouverte.`); aller("/connexion"); };
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-6"><div className="flex items-center gap-4"><button className="btn-retour" onClick={() => retour(secteurChoisi ? `/acces/${secteurChoisi === "BTP" ? "btp" : "agriculture"}` : "/acces")} title="Revenir à la page précédente"><ArrowLeft /><span className="hidden sm:inline">Retour</span></button><a href="#/" aria-label="Page d'accueil"><Brand /></a></div>{profils.length > 0 && <a href={secteurChoisi ? `#/acces/${secteurChoisi === "BTP" ? "btp" : "agriculture"}` : "#/acces"} className="btn btn-outline btn-sm"><Repeat2 />Profils existants</a>}</header>
+      <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-6"><div className="flex items-center gap-4"><button className="btn-retour" onClick={() => retour(secteurChoisi ? `/acces/${secteurChoisi === "BTP" ? "btp" : "agriculture"}` : "/acces")} title="Revenir à la page précédente"><ArrowLeft /><span className="hidden sm:inline">Retour</span></button></div>{profils.length > 0 && <a href={secteurChoisi ? `#/acces/${secteurChoisi === "BTP" ? "btp" : "agriculture"}` : "#/acces"} className="btn btn-outline btn-sm"><Repeat2 />Profils existants</a>}</header>
       <main className="mx-auto grid w-full max-w-6xl flex-1 content-start gap-6 px-6 pb-12 md:grid-cols-[1.25fr_1fr] page-enter">
         <form className="panel p-6 md:p-8" {...formulaire(valider)}>
           <p className="flex flex-wrap items-center gap-2"><span className="tag tag-ok">Essai gratuit de {JOURS_ESSAI} jours</span><span className="tag">Sans clé d'activation</span></p>

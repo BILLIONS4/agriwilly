@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useMouvement } from "./mouvement";
 import { Gauge, Landmark, Truck, Map as MapIcon, Calculator, LayoutDashboard, FolderKanban, Smartphone, CheckCheck, ScrollText, Settings, LogOut, Menu, X, WifiOff, Plus, ShieldAlert, Wallet, Ruler, Receipt, Wheat, ChevronDown, Bell, Printer, Clock3, BellRing, ArrowRight, ArrowLeft, KeyRound, Users, Package, NotebookPen, FileText, Bug, Send, ShoppingCart, History, Store, BarChart3, Presentation as IconePresenter , Keyboard , SlidersHorizontal } from "lucide-react";
-import { Brand, Dialog, Pastille, useToast } from "./ui";
+import { Dialog, Pastille, useToast } from "./ui";
 import { BoutonInstaller } from "./pwa";
 import { useTheme } from "@/lib/theme";
 import { PiedDePage } from "./legal";
@@ -162,8 +162,7 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
   return (
     <div className="app-shell min-h-screen">
       <aside className={`app-sidebar no-print ${ouvert ? "is-open" : ""}`}>
-        <a href="#/" className="block px-6 pb-5 pt-7" title="Retour à la page de garde"><Brand clair /></a>
-        <div className="mx-5 mb-5 flex items-start gap-3 rounded-md border bg-background px-3 py-3">
+        <div className="mx-5 mb-5 mt-6 flex items-start gap-3 rounded-md border bg-background px-3 py-3">
           <LogoEntreprise style={d.entreprise.style} nom={d.entreprise.nom} />
           <div className="min-w-0">
             <p className="text-xs font-semibold leading-snug">{moi.nom}</p>

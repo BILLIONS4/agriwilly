@@ -20,7 +20,7 @@ export function GrueSvg({ size = 24, className = "" }: { size?: number; classNam
 }
 
 /** Grue en 3D qui tourne et bat des ailes ; retombe sur la version fixe si la 3D n'est pas disponible */
-export function GrueAssistant({ taille = 40, traits = false, vitesse = 1, className = "" }: { taille?: number; traits?: boolean; vitesse?: number; className?: string }) {
+export function GrueAssistant({ taille = 40, traits = false, vitesse = 1, className = "", vol = false, recul }: { taille?: number | string; traits?: boolean; vitesse?: number; className?: string; vol?: boolean; recul?: number }) {
   const toile = useRef<HTMLCanvasElement>(null);
   const grue = useRef<Grue | null>(null);
   const [etat, setEtat] = useState<"charge" | "ok" | "non">("charge");
@@ -28,15 +28,15 @@ export function GrueAssistant({ taille = 40, traits = false, vitesse = 1, classN
     let vivant = true;
     import("@/lib/grue3d").then(({ monterGrue }) => {
       if (!vivant || !toile.current) return;
-      const g = monterGrue(toile.current, { traits });
+      const g = monterGrue(toile.current, { traits, vol, chaud: vol, recul });
       grue.current = g; setEtat(g ? "ok" : "non");
     }).catch(() => { if (vivant) setEtat("non"); });
     return () => { vivant = false; grue.current?.detruire(); grue.current = null; };
-  }, [traits]);
+  }, [traits, vol, recul]);
   useEffect(() => { grue.current?.vitesse(vitesse); }, [vitesse, etat]);
   return (
     <span className={`grue ${className}`} style={{ width: taille, height: taille }} aria-hidden="true">
-      {etat !== "ok" && <GrueSvg size={taille} className="grue-fixe" />}
+      {etat !== "ok" && <GrueSvg size={typeof taille === "number" ? taille : 48} className="grue-fixe" />}
       {etat !== "non" && <canvas ref={toile} className="grue-toile" style={{ opacity: etat === "ok" ? 1 : 0 }} />}
     </span>
   );

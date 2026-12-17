@@ -12,6 +12,7 @@ import { Dialog, LogoYapithe, formulaire, envoyer } from "@/components/ui";
 import { BoutonInstaller } from "@/components/pwa";
 import type { Role, Secteur } from "@/lib/types";
 import logo from "@/assets/chronos-logo.png";
+import { GrueAssistant } from "@/components/grue";
 
 const SOUVENIR = "chronos-souvenir";
 const VERSION = "2026.12";
@@ -152,7 +153,7 @@ export function Accueil() {
               <div className="chr-onglets" role="tablist" aria-label="Démonstration">
                 {(["BTP", "AGRI"] as Secteur[]).map((s) => (
                   <button key={s} type="button" role="tab" aria-selected={onglet === s} className={`chr-onglet ${onglet === s ? "actif" : ""}`} onClick={() => setOnglet(s)}>
-                    {s === "BTP" ? <HardHat size={15} /> : <Sprout size={15} />}{s === "BTP" ? "BTP · Bâtir Plus SARL" : "Agriculture · Ferme Les Collines"}
+                    {s === "BTP" ? <HardHat size={15} /> : <Sprout size={15} />}<span>{s === "BTP" ? "BTP" : "Agriculture"}<span className="chr-onglet-detail">{s === "BTP" ? " · Bâtir Plus SARL" : " · Ferme Les Collines"}</span></span>
                   </button>
                 ))}
               </div>
@@ -264,14 +265,6 @@ function Illustration() {
           return <circle key={n.a} cx={C.x + 118 * Math.cos(r)} cy={C.y + 118 * Math.sin(r)} r="3" fill="#f4a259" filter="url(#chr-lueur)" className="chr-pulse" />;
         })}
 
-        {/* engrenage central */}
-        <g className="chr-rot" style={{ transformOrigin: `${C.x}px ${C.y}px` }}>
-          <path d={engrenage(C.x, C.y, 74, 12, 15)} fill="url(#chr-acier)" stroke="rgba(255,255,255,.7)" strokeWidth="1" />
-          <circle cx={C.x} cy={C.y} r="44" fill="none" stroke="rgba(30,60,48,.35)" strokeWidth="6" />
-        </g>
-        <circle cx={C.x} cy={C.y} r="29" fill="#0c2c20" stroke="rgba(255,255,255,.55)" strokeWidth="1.5" />
-        <circle cx={C.x} cy={C.y} r="12" fill="none" stroke="#f2a65a" strokeWidth="2" filter="url(#chr-lueur)" />
-
         {/* petits engrenages */}
         <g className="chr-rot-inv-vite" style={{ transformOrigin: "112px 500px" }}>
           <path d={engrenage(112, 500, 28, 9, 7)} fill="url(#chr-acier2)" stroke="rgba(255,255,255,.6)" strokeWidth=".8" />
@@ -291,6 +284,8 @@ function Illustration() {
           {[0, 1, 2, 3].map((i) => <line key={i} x1="334" x2={i === 3 ? 352 : 372} y1={346 + i * 7} y2={346 + i * 7} />)}
         </g>
       </svg>
+      {/* au centre : la grue en origami, en 3D, en vol */}
+      <span className="chr-grue"><GrueAssistant taille="100%" vol recul={1.3} /></span>
       {NOEUDS.map(({ a, x, y, Icone, chaud }) => (
         <span key={a} className={`chr-noeud ${chaud ? "chaud" : ""}`} style={{ left: `${(x / 400) * 100}%`, top: `${(y / 560) * 100}%` }}><Icone /></span>
       ))}

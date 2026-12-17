@@ -45,7 +45,7 @@ function aile(signe: 1 | -1) {
 
 export interface Grue { detruire: () => void; vitesse: (v: number) => void }
 
-export function monterGrue(canvas: HTMLCanvasElement, opts: { traits?: boolean; animer?: boolean; pose?: { y: number; ailes: number }; recul?: number } = {}): Grue | null {
+export function monterGrue(canvas: HTMLCanvasElement, opts: { traits?: boolean; animer?: boolean; pose?: { y: number; ailes: number }; recul?: number; vol?: boolean; chaud?: boolean } = {}): Grue | null {
   let renderer: THREE.WebGLRenderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" }); } catch { return null; }
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -57,7 +57,7 @@ export function monterGrue(canvas: HTMLCanvasElement, opts: { traits?: boolean; 
   camera.lookAt(0.05, 0.3, 0);
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb9c7d6, 2.1));
   const soleil = new THREE.DirectionalLight(0xffffff, 1.9); soleil.position.set(1.2, 3.2, 2.6); scene.add(soleil);
-  const contre = new THREE.DirectionalLight(0xe4ecf4, 0.9); contre.position.set(-2.5, 1, -2); scene.add(contre);
+  const contre = new THREE.DirectionalLight(opts.chaud ? 0xffb47a : 0xe4ecf4, opts.chaud ? 1.6 : 0.9); contre.position.set(-2.5, 1, -2); scene.add(contre);
 
   const papier = new THREE.MeshStandardMaterial({ color: 0xf8f6f0, roughness: 0.9, metalness: 0, flatShading: true, side: THREE.DoubleSide });
   const trait = new THREE.LineBasicMaterial({ color: 0x7f93ab, transparent: true, opacity: 0.55 });
@@ -87,6 +87,14 @@ export function monterGrue(canvas: HTMLCanvasElement, opts: { traits?: boolean; 
 
   let v = 1, t = 0, dernier = performance.now(), raf = 0, visible = true;
   const dessiner = () => {
+    if (opts.vol) {
+      // en vol : tour complet lent, roulis et tangage légers, battement d'ailes ample
+      grue.rotation.set(0.04 + Math.sin(t * 0.9) * 0.06, -0.6 + t * 0.55, Math.sin(t * 1.1) * 0.1);
+      grue.position.y = Math.sin(t * 1.6) * 0.07;
+      ailes.forEach(({ pivot, sg }) => { pivot.rotation.x = sg * (-0.1 + Math.sin(t * 3.2) * 0.38); });
+      renderer.render(scene, camera);
+      return;
+    }
     grue.rotation.y = opts.pose ? opts.pose.y : -0.3 + Math.sin(t * 0.45) * 0.5;
     grue.position.y = opts.pose ? 0 : Math.sin(t * 1.3) * 0.04;
     ailes.forEach(({ pivot, sg }) => { pivot.rotation.x = sg * (opts.pose ? opts.pose.ailes : -0.05 + Math.sin(t * 2.2) * 0.22); });

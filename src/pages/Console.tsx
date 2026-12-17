@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, BadgeCheck, Ban, CalendarClock, Copy, CreditCard, FileClock, HardHat, KeyRound, LayoutDashboard, LockKeyhole, LogOut, MessageCircle, Plus, Play, Search, ShieldCheck, Sprout, Tags, TrendingUp, Users, Wallet, Trash2, FileSpreadsheet, FileArchive, Check } from "lucide-react";
-import { Brand, Dialog, Field, Metric, Panel, Vide, useToast, envoyer, formulaire } from "@/components/ui";
+import { Dialog, Field, Metric, Panel, Vide, useToast, envoyer, formulaire } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { classeurExcel, archiveCsv } from "@/lib/export";
 import { telecharger } from "@/lib/telecharger";
@@ -83,7 +83,7 @@ function AccesConsole({ c, entrer }: { c: ReturnType<typeof useConsole>; entrer:
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <header className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-6">
-        <div className="flex items-center gap-4"><button className="btn-retour" onClick={() => retour("/")}><ArrowLeft /><span className="hidden sm:inline">Retour</span></button><a href="#/"><Brand /></a></div>
+        <div className="flex items-center gap-4"><button className="btn-retour" onClick={() => retour("/")}><ArrowLeft /><span className="hidden sm:inline">Retour</span></button></div>
         <span className="tag"><LockKeyhole size={13} />Intranet du cabinet</span>
       </header>
       <main className="mx-auto grid w-full max-w-5xl flex-1 content-start gap-6 px-6 pb-12 md:grid-cols-[1.1fr_1fr] page-enter">
@@ -129,7 +129,7 @@ function Intranet({ c, admin, sortir }: { c: ReturnType<typeof useConsole>; admi
     <div className="flex min-h-screen flex-col bg-background">
       <header className="border-b bg-card">
         <div className="mx-auto flex w-full max-w-[1400px] flex-wrap items-center justify-between gap-3 px-5 py-4 md:px-9">
-          <div className="flex items-center gap-4"><a href="#/"><Brand /></a><span className="hidden h-8 w-px bg-border sm:block" /><span className="hidden text-sm font-semibold sm:block">Console Yapithe · Abonnements</span></div>
+          <div className="flex items-center gap-4"><span className="hidden text-sm font-semibold sm:block">Console Yapithe · Abonnements</span></div>
           <div className="flex items-center gap-2">
             <span className="hidden text-xs text-muted-foreground md:inline">Connecté : <b className="text-foreground">{admin}</b></span>
             <button className="btn btn-primary btn-sm" onClick={() => setNouveau(true)}><Plus />Nouvel abonnement</button>
