@@ -1,5 +1,5 @@
 // Modules propres aux profils Agriculture : main-d'œuvre, magasin, cahier de culture, rapports
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { travauxDe, unitesDe } from "@/lib/filiere";
 import { createPortal } from "react-dom";
 import { PackageCheck, ClipboardList, ShieldCheck, Siren, HeartPulse, Camera, Users, UsersRound, Clock, Pencil, Trash2, Lock, MapPin, Crosshair, UserPlus, Check, MessageCircle, Wallet, Handshake, ClipboardCheck, Package, PackagePlus, PackageMinus, AlertTriangle, CloudRain, Bug, SprayCan, Stethoscope, Eye, NotebookPen, FileText, Printer, Store, Landmark, Building2, Plus, Tractor, Wheat } from "lucide-react";
@@ -585,6 +585,16 @@ export function Magasin() {
   const [na, setNa] = useState({ nom: "", unite: "sac", seuil: "", peremption: "", fournisseur: "", prix: "" });
   const [err, setErr] = useState("");
   const stock = useMemo(() => { const m = new Map<string, number>(); (d?.agri?.mouvements ?? []).forEach((x) => m.set(x.articleId, (m.get(x.articleId) ?? 0) + (x.sens === "entree" ? x.quantite : -x.quantite))); return m; }, [d?.agri?.mouvements]);
+  useEffect(() => {
+    const t = sessionStorage.getItem("ppm-magasin");
+    if (!t) return;
+    sessionStorage.removeItem("ppm-magasin");
+    try {
+      const { articleId, sens } = JSON.parse(t) as { articleId: string; sens: MouvementStock["sens"] };
+      const art = d?.agri?.articles.find((x) => x.id === articleId);
+      if (art) { setType(art.type); setF((x) => ({ ...x, article: art.id })); setMvt(sens); }
+    } catch { /* préparation illisible : on ignore */ }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d || !moi) return null;
   const r = moi.role;
   const btp = d.entreprise.secteur === "BTP";

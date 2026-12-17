@@ -387,7 +387,7 @@ export function Connexion() {
     const err = await connecter(choix, code);
     setPatiente(false);
     if (err) { setErreur(err); setCode(""); return; }
-    aller(u ? accueilRole(u.role) : "/app/projets");
+    aller(window.matchMedia("(max-width: 640px)").matches ? "/app/aujourdhui" : u ? accueilRole(u.role) : "/app/projets");
   };
   return (
     <div className="cx-page">

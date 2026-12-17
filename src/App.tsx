@@ -20,6 +20,7 @@ const Analytique = lazy(() => import("@/pages/Analytique").then((m) => ({ defaul
 const CentrePilotage = lazy(() => import("@/pages/Pilotage").then((m) => ({ default: m.CentrePilotage })));
 const Tresorerie = lazy(() => import("@/pages/Tresorerie").then((m) => ({ default: m.Tresorerie })));
 const Distribution = lazy(() => import("@/pages/Distribution").then((m) => ({ default: m.Distribution })));
+const Aujourdhui = lazy(() => import("@/pages/Aujourdhui").then((m) => ({ default: m.Aujourdhui })));
 const RapportSemaine = lazy(() => import("@/pages/RapportSemaine").then((m) => ({ default: m.RapportSemaine })));
 const RapportJour = lazy(() => import("@/pages/RapportJour").then((m) => ({ default: m.RapportJour })));
 const Achats = lazy(() => import("@/pages/Achats").then((m) => ({ default: m.Achats })));
@@ -115,6 +116,7 @@ function Routes() {
   else if (agri && route === "/app/distribution" && peut.distribution(r)) page = <Distribution />;
   else if (route === "/app/rapport-jour" && peut.rapportJour(r)) page = <RapportJour />;
   else if (route === "/app/rapport-semaine" && peut.rapportJour(r)) page = <RapportSemaine />;
+  else if (route === "/app/aujourdhui") page = <Aujourdhui />;
   else if (agri && route === "/app/rapports" && peut.rapports(r)) page = <Rapports />;
   else if (route === "/app/terrain" && peut.saisir(r)) page = <Terrain />;
   else if (route === "/app/validations" && peut.valider(r)) page = <Validations />;

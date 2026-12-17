@@ -52,7 +52,7 @@ export function Accueil() {
     setPatiente(false);
     if (err) { setErreur(err); setCode(""); setChoix(null); return; }
     try { if (souvenir) localStorage.setItem(SOUVENIR, JSON.stringify({ identifiant: identifiant.trim(), profilId: c.profilId })); else localStorage.removeItem(SOUVENIR); } catch { /* stockage indisponible */ }
-    aller(accueilRole(c.role));
+    aller(window.matchMedia("(max-width: 640px)").matches ? "/app/aujourdhui" : accueilRole(c.role));
   };
 
   const entrer = async (e: React.FormEvent) => {

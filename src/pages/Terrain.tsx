@@ -23,7 +23,11 @@ export function Terrain() {
   const toast = useToast();
   const projets = d && moi ? projetsVisibles(moi, d.projets).filter((p) => p.statut === "actif") : [];
   const [projetId, setProjetId] = useState(projets[0]?.id ?? "");
-  const [mode, setMode] = useState<Mode>(null);
+  const [mode, setMode] = useState<Mode>(() => {
+    const m = sessionStorage.getItem("ppm-terrain-mode");
+    sessionStorage.removeItem("ppm-terrain-mode");
+    return m === "depense" || m === "avancement" ? m : null;
+  });
   const [photo, setPhoto] = useState<string>();
   const [occupe, setOccupe] = useState(false);
   const [dep, setDep] = useState({ uniteId: "", poste: "materiaux" as Poste, nature: "achat", libelle: "", fournisseur: "", montant: "", paiement: "especes" as Paiement, quantite: "", unite: "", pu: "", payee: true, facture: "" });

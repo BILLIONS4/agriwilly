@@ -210,7 +210,7 @@ export interface Contrat {
   realisations: { id: string; date: string; quantite: number; parId: string; statut: "en_attente" | "validee"; validePar?: string }[];
   paiements: { id: string; date: string; montant: number; parId: string; depenseId?: string }[];
 }
-export interface Article { id: string; nom: string; type: "intrant" | "recolte"; unite: string; seuilAlerte: number; peremption?: string; fournisseur?: string; prixUnitaire?: number; kgParUnite?: number }
+export interface Article { id: string; nom: string; type: "intrant" | "recolte"; unite: string; seuilAlerte: number; code?: string; /* code-barres ou QR code */ peremption?: string; fournisseur?: string; prixUnitaire?: number; kgParUnite?: number }
 export interface MouvementStock {
   id: string; articleId: string; date: string; sens: "entree" | "sortie"; quantite: number; projetId?: string; uniteId?: string; motif: string; auteurId: string;
   /** Sortie d'intrant : confirmation sur la parcelle par le chef d'équipe (quantité appliquée, quantité rapportée au magasin) */

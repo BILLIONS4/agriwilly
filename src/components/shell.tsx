@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useMouvement } from "./mouvement";
-import { Gauge, Landmark, Truck, Map as MapIcon, Calculator, LayoutDashboard, FolderKanban, Smartphone, CheckCheck, ScrollText, Settings, LogOut, Menu, X, WifiOff, Plus, ShieldAlert, Wallet, Ruler, Receipt, Wheat, ChevronDown, Bell, Printer, Clock3, BellRing, ArrowRight, ArrowLeft, KeyRound, Users, Package, NotebookPen, FileText, Bug, Send, ShoppingCart, History, Store, BarChart3, Presentation as IconePresenter , Keyboard , SlidersHorizontal } from "lucide-react";
+import { Gauge, Landmark, Truck, Map as MapIcon, Calculator, LayoutDashboard, FolderKanban, Smartphone, CheckCheck, ScrollText, Settings, LogOut, Menu, X, WifiOff, Plus, ShieldAlert, Wallet, Ruler, Receipt, Wheat, ChevronDown, Bell, Printer, Clock3, BellRing, ArrowRight, ArrowLeft, KeyRound, Users, Package, NotebookPen, FileText, Bug, Send, ShoppingCart, History, Store, BarChart3, Presentation as IconePresenter , Keyboard , SlidersHorizontal, House } from "lucide-react";
 import { Dialog, Pastille, useToast } from "./ui";
 import { BoutonInstaller } from "./pwa";
 import { useTheme } from "@/lib/theme";
@@ -150,14 +150,15 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
   const hebdo = peut.rapportJour(r) ? restantsHebdo(regl.destinataires, regl.envoisHebdo, semR).length : 0;
   const nbNotif = al.filter((a) => a.gravite === "rouge").length + (peut.valider(r) ? attente : 0) + (hebdo ? 1 : 0);
   const mobiles = [
-    ...(peut.voirTableauDG(r) ? [{ to: "/app/tableau", label: "Vue d'ensemble", icon: LayoutDashboard }] : []),
+    { to: "/app/aujourdhui", label: "Aujourd'hui", icon: House },
+    ...(peut.voirTableauDG(r) ? [{ to: "/app/tableau", label: "Tableau", icon: LayoutDashboard }] : []),
     ...(r === "magasinier" ? [{ to: "/app/magasin", label: "Magasin", icon: Package }] : []),
     ...(agri && r === "conseiller" ? [{ to: "/app/cahier", label: "Cahier", icon: NotebookPen }] : []),
     { to: "/app/projets", label: v.projets, icon: FolderKanban },
     ...(peut.saisir(r) ? [{ to: "/app/terrain", label: "Saisie", icon: Smartphone }] : []),
     ...(agri && peut.pointer(r) ? [{ to: "/app/main-oeuvre", label: "Pointage", icon: Users }] : []),
-    ...(peut.valider(r) ? [{ to: "/app/validations", label: "Validations", icon: CheckCheck }] : peut.voirFinances(r) ? [{ to: "/app/f/depenses/registre", label: "Dépenses", icon: Wallet }] : []),
-  ].slice(0, 4);
+    ...(peut.valider(r) ? [{ to: "/app/validations", label: "Valider", icon: CheckCheck }] : peut.voirFinances(r) ? [{ to: "/app/f/depenses/registre", label: "Dépenses", icon: Wallet }] : []),
+  ].slice(0, 5);
 
   return (
     <div className="app-shell min-h-screen">
@@ -195,6 +196,11 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
         </nav>
         <div className="border-t px-6 pb-5 pt-4">
           <BoutonInstaller className="btn btn-outline mb-2 w-full" />
+          {/* téléphone : ces réglages quittent l'en-tête pour l'alléger */}
+          <div className="mb-2 grid gap-2 sm:hidden">
+            {peutPresenter(r) && <button className="btn btn-outline w-full" onClick={() => { setOuvert(false); setPresenter(true); }}><IconePresenter />Présenter les données</button>}
+            <button className="btn btn-outline w-full" onClick={theme.basculer}><span className={`theme-pastille ${theme.vert ? "is-vert" : ""}`} aria-hidden="true" />Design {theme.vert ? "vert" : "blanc"} · passer au {theme.vert ? "blanc" : "vert"}</button>
+          </div>
           <button className="btn btn-outline w-full" onClick={() => { deconnecter(); aller("/connexion"); }}><LogOut />Se déconnecter</button>
           <button type="button" className="raccourcis-lien" onClick={() => setAideClavier(true)}><Keyboard size={14} />Raccourcis clavier <kbd>?</kbd></button>
           <p className="powered mt-3 text-center text-muted-foreground">Powered by <b className="text-foreground">Yapithe &amp; Partners</b><br />Performance Solutions</p>
@@ -212,7 +218,7 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
           <div className="flex min-w-0 items-center gap-3">
             <button className="btn btn-ghost btn-icon md:hidden" onClick={() => setOuvert(!ouvert)} aria-label="Ouvrir le menu"><Menu /></button>
             {route !== accueil && <button className="btn-retour" onClick={() => retour(parent)} title="Revenir à la page précédente"><ArrowLeft /><span className="hidden sm:inline">Retour</span></button>}
-            <span className="app-entete-titre leading-snug">{route.startsWith("/app/kpi/") ? "Comprendre ce chiffre" : courant?.label ?? "Project Performance Manager"}</span>
+            <span className="app-entete-titre leading-snug">{route.startsWith("/app/kpi/") ? "Comprendre ce chiffre" : route === "/app/aujourdhui" ? "Aujourd'hui" : courant?.label ?? "Chronos"}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {route.startsWith("/app/f/") && (
@@ -221,8 +227,8 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
               </select>
             )}
             <span className="horloge tabular hidden sm:inline-flex" title={heure.toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" })}><Clock3 size={15} /><span className="horloge-date hidden lg:inline">{(() => { const t = heure.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric" }); return t.charAt(0).toUpperCase() + t.slice(1); })()}</span>{heure.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span>
-            {peutPresenter(r) && <button className="btn btn-outline btn-sm" onClick={() => setPresenter(true)} title="Présenter les données de l'entreprise"><IconePresenter /><span className="hidden md:inline">Présenter</span></button>}
-            <button className="btn btn-ghost btn-sm theme-choix" onClick={theme.basculer} title={`Couleur du design : ${theme.vert ? "vert" : "blanc"}. Toucher pour passer au ${theme.vert ? "blanc" : "vert"}.`} aria-label={`Design ${theme.vert ? "vert" : "blanc"}, passer au ${theme.vert ? "blanc" : "vert"}`}><span className={`theme-pastille ${theme.vert ? "is-vert" : ""}`} aria-hidden="true" /><span className="hidden xl:inline">{theme.vert ? "Vert" : "Blanc"}</span></button>
+            {peutPresenter(r) && <button className="btn btn-outline btn-sm max-sm:hidden" onClick={() => setPresenter(true)} title="Présenter les données de l'entreprise"><IconePresenter /><span className="hidden md:inline">Présenter</span></button>}
+            <button className="btn btn-ghost btn-sm theme-choix max-sm:hidden" onClick={theme.basculer} title={`Couleur du design : ${theme.vert ? "vert" : "blanc"}. Toucher pour passer au ${theme.vert ? "blanc" : "vert"}.`} aria-label={`Design ${theme.vert ? "vert" : "blanc"}, passer au ${theme.vert ? "blanc" : "vert"}`}><span className={`theme-pastille ${theme.vert ? "is-vert" : ""}`} aria-hidden="true" /><span className="hidden xl:inline">{theme.vert ? "Vert" : "Blanc"}</span></button>
             <button className="btn btn-ghost btn-icon hidden sm:inline-flex" title="Imprimer" aria-label="Imprimer" onClick={() => print()}><Printer /></button>
             <div className="relative" ref={zoneNotif}>
               <button className={`btn btn-ghost btn-icon ${nbNotif ? "cloche-active" : ""}`} title="Centre de notifications" aria-label="Centre de notifications" onClick={() => setNotif(!notif)}><Bell /></button>
@@ -238,7 +244,7 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
               )}
             </div>
             <span className="hidden sm:block"><span className="avatar-initials" title={`${moi.nom} · ${ROLES[r]}`}>{moi.nom.split(" ").map((m) => m[0]).slice(0, 2).join("")}</span></span>
-            {peut.saisir(r) && !lectureSeule && route !== "/app/terrain" && <a href="#/app/terrain" className="btn btn-primary btn-sm"><Plus />Saisir</a>}
+            {peut.saisir(r) && !lectureSeule && route !== "/app/terrain" && <a href="#/app/terrain" className="btn btn-primary btn-sm max-sm:hidden"><Plus />Saisir</a>}
           </div>
         </header>
         <main ref={mainRef} className="mx-auto w-full max-w-[1600px] flex-1 p-5 md:p-9">{children}</main>
