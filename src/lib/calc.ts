@@ -1,6 +1,7 @@
 // Calculs de contrôle de gestion — une seule source de vérité pour tous les écrans
 import type { Donnees, Projet, Entreprise, Poste, ReglesAlerte } from "./types";
 import { reglesEffectives, seuilsEcart } from "./seuils";
+import { reglesPour } from "./adaptation";
 import { engage as engageAchat, alertesAchats } from "./achats";
 import { CAUSES, limiteCnps, sortiesIntrants, ecartIntrant, soldeAu, aPayer7j, DISTANCE_MAX_M } from "./terrain";
 import { etatLivraison, pertesTransport } from "./ventes";
@@ -129,7 +130,7 @@ export const depassePoste = (d: Donnees, dep: { id?: string; projetId: string; u
 };
 /** La dépense exige la validation du DG : au-dessus du seuil, ou elle fait dépasser le budget de son poste */
 export const exigeDG = (d: Donnees, dep: { id?: string; projetId: string; uniteId: string; poste: Poste; montant: number }) =>
-  dep.montant > d.entreprise.seuilDoubleValidation || (regles(d).depassementExigeDG && depassePoste(d, dep));
+  dep.montant > d.entreprise.seuilDoubleValidation || (regles(d).depassementExigeDG && depassePoste(d, dep)) || reglesPour(d, dep, "validationDG").length > 0;
 export const regles = (d: Donnees): Required<ReglesAlerte> => reglesEffectives(d);
 
 export interface Alerte {
@@ -166,6 +167,10 @@ export function alertes(d: Donnees): Alerte[] {
       add("rouge", "Production sous le seuil de rentabilité", `Production estimée ${kg(k.productionEstimeeKg)} pour un seuil de ${kg(k.seuilKg)}.`, "Revoir le plan de campagne ou le prix de vente.");
     if (k.retardJours > 0)
       add(k.retardJours > 30 ? "rouge" : "orange", `${k.retardJours} jours de retard`, `Fin prévue le ${dateFr(p.finPrevue)}, avancement à ${dec(k.avancement, 0)} %.`, "Replanifier et renforcer les équipes sur les unités en retard.");
+    // Règles sur mesure de l'entreprise (« Adapter à mon entreprise ») : dépenses des 30 derniers jours
+    for (const dep of d.depenses.filter((x) => x.projetId === p.id && x.statut !== "rejetee" && jours(x.date, aujourdhui()) <= 30)) {
+      for (const rg of reglesPour(d, dep, "alerte")) add("orange", `Règle « ${rg.nom} »`, `${dep.libelle} : ${fcfa(dep.montant)} le ${dateFr(dep.date)}${dep.fournisseur ? `, ${dep.fournisseur}` : ""}.`, "Vérifier la dépense avec son auteur et son justificatif.");
+    }
     // Contrôle budgétaire par lot et par poste (seuils réglables dans Paramètres)
     const R = regles(d);
     const postes: { u: string; poste: Poste; pct: number; l: ReturnType<typeof lignePoste> }[] = [];

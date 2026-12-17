@@ -168,16 +168,7 @@ export function donneesDemo(secteur: Secteur): Donnees {
       { id: id("r"), projetId: "P5", type: "decompte", libelle: "Décompte n° 1", montant: 7_500_000, encaisse: 7_500_000, date: "2026-11-10", echeance: "2026-12-10", auteurId: "u2" },
     ];
     entreprise = { id: "E-BTP", secteur: "BTP", nom: "Bâtir Plus SARL", ville: "Yaoundé", devise: "F CFA", seuilDoubleValidation: 1_000_000, seuilEcartOrange: 5, seuilEcartRouge: 10, seuilIpcRouge: 0.9, licence: { secteur: "BTP", utilisateursMax: 10, fin: "2027-12-31", cle: CLES_DEMO.BTP } };
-    utilisateurs = [
-      { id: "u1", nom: "Jean-Marc Nkoa", fonction: "Directeur général", role: "dg", code: CODE_DEMO, projets: "tous", actif: true },
-      { id: "u2", nom: "Aïcha Bello", fonction: "Contrôleuse de gestion", role: "controleur", code: CODE_DEMO, projets: "tous", actif: true },
-      { id: "u3", nom: "Serge Owona", fonction: "Chef de chantier", role: "chef_terrain", code: CODE_DEMO, projets: ["P1", "P2"], actif: true },
-      { id: "u6", nom: "Rodrigue Essomba", fonction: "Chef de chantier", role: "chef_terrain", code: CODE_DEMO, projets: ["P5"], actif: true },
-      { id: "u9", nom: "Didier Fotso", fonction: "Conducteur de travaux", role: "chef_exploitation", code: CODE_DEMO, projets: "tous", actif: true },
-      { id: "u8", nom: "Clarisse Mbarga", fonction: "Comptable", role: "comptable", code: CODE_DEMO, projets: "tous", actif: true },
-      { id: "u10", nom: "Hamidou Bouba", fonction: "Magasinier", role: "magasinier", code: CODE_DEMO, projets: "tous", actif: true },
-      { id: "u5", nom: "Yapithe & Partners", fonction: "Auditeur (lecture seule)", role: "auditeur", code: CODE_DEMO, projets: "tous", actif: true },
-    ];
+    utilisateurs = UTILISATEURS_DEMO.BTP.map((u) => ({ ...u }));
     journal = [
       { id: id("j"), le: "2026-12-07T09:40:00", par: "u3", action: "Avancement déclaré", objet: "Villa R+1", detail: "Charpente et toiture : 35 %" },
       { id: id("j"), le: "2026-12-06T09:30:00", par: "u3", action: "Dépense saisie", objet: "Villa R+1", detail: "En attente de validation" },
@@ -220,17 +211,7 @@ export function donneesDemo(secteur: Secteur): Donnees {
     passe("P8", "Arachide – campagne 2025 B", "Marché de Mbankomo", "2025-08-20", "2025-12-20", 600, [["Parcelle A", "Arachide", 3, 1200, 1_350_000], ["Parcelle B", "Arachide", 2, 1200, 900_000]], "u4", [[3300, 120], [2050, 80]]);
     passe("P9", "Maïs – campagne 2026 A", "Coopérative de Mbankomo", "2026-02-15", "2026-06-25", 280, [["Parcelle 1", "Maïs", 1.5, 3200, 1_000_000]], "u4", [[4500, 200]]);
     entreprise = { id: "E-AGR", secteur: "AGRI", nom: "Ferme Les Collines SARL", ville: "Mbankomo", devise: "F CFA", telephone: "+237 690 12 34 56", filiere: { ...construireFiliere("Cultures vivrières & maraîchage", "vivrier"), unites: ["ha", "kg", "sacs", "tonnes", "cageots"] }, seuilDoubleValidation: 500_000, seuilEcartOrange: 5, seuilEcartRouge: 10, seuilIpcRouge: 0.9, licence: { secteur: "AGRI", utilisateursMax: 10, fin: "2027-12-31", cle: CLES_DEMO.AGRI } };
-    utilisateurs = [
-      { id: "u1", nom: "Hélène Mvondo", fonction: "Exploitante, gérante", role: "dg", code: CODE_DEMO, projets: "tous", actif: true },
-      { id: "u2", nom: "Aïcha Bello", fonction: "Contrôleuse de gestion", role: "controleur", code: CODE_DEMO, projets: "tous", actif: true },
-      { id: "u8", nom: "Martin Ekani", fonction: "Comptable / RAF", role: "comptable", code: CODE_DEMO, projets: "tous", actif: true },
-      { id: "u9", nom: "Joseph Nana", fonction: "Ingénieur agronome, chef d'exploitation", role: "chef_exploitation", code: CODE_DEMO, projets: "tous", actif: true },
-      { id: "u4", nom: "Brigitte Fouda", fonction: "Cheffe d'équipe", role: "chef_terrain", code: CODE_DEMO, projets: ["P3", "P4"], actif: true },
-      { id: "u7", nom: "Paul Atangana", fonction: "Chef d'équipe", role: "chef_terrain", code: CODE_DEMO, projets: ["P6"], actif: true },
-      { id: "u10", nom: "Rosine Abega", fonction: "Magasinière", role: "magasinier", code: CODE_DEMO, projets: "tous", actif: true },
-      { id: "u11", nom: "Dr Samuel Tchinda", fonction: "Vétérinaire et conseiller agricole (externe)", role: "conseiller", code: CODE_DEMO, projets: ["P3", "P4"], actif: true },
-      { id: "u5", nom: "Yapithe & Partners", fonction: "Auditeur (lecture seule)", role: "auditeur", code: CODE_DEMO, projets: "tous", actif: true },
-    ];
+    utilisateurs = UTILISATEURS_DEMO.AGRI.map((u) => ({ ...u }));
     journal = [
       { id: id("j"), le: "2026-12-05T18:10:00", par: "u2", action: "Avancement validé", objet: "Tomate – saison sèche", detail: "Récolte en cours : 7,5 t, pertes 2,3 t" },
     ];
@@ -473,6 +454,31 @@ function agriDemo(projets: Projet[]): DonneesAgri {
 // Codes des comptes de démonstration (affichés uniquement sur l'écran de connexion des profils de démonstration)
 /** Code unique de tous les profils des démonstrations */
 export const CODE_DEMO = "2008";
+
+/** Profils de test des deux démonstrations (repris par la page d'accueil) */
+export const UTILISATEURS_DEMO: Record<Secteur, Donnees["utilisateurs"]> = {
+  BTP: [
+    { id: "u1", nom: "Jean-Marc Nkoa", fonction: "Directeur général", role: "dg", code: CODE_DEMO, projets: "tous", actif: true },
+    { id: "u2", nom: "Aïcha Bello", fonction: "Contrôleuse de gestion", role: "controleur", code: CODE_DEMO, projets: "tous", actif: true },
+    { id: "u3", nom: "Serge Owona", fonction: "Chef de chantier", role: "chef_terrain", code: CODE_DEMO, projets: ["P1", "P2"], actif: true },
+    { id: "u6", nom: "Rodrigue Essomba", fonction: "Chef de chantier", role: "chef_terrain", code: CODE_DEMO, projets: ["P5"], actif: true },
+    { id: "u9", nom: "Didier Fotso", fonction: "Conducteur de travaux", role: "chef_exploitation", code: CODE_DEMO, projets: "tous", actif: true },
+    { id: "u8", nom: "Clarisse Mbarga", fonction: "Comptable", role: "comptable", code: CODE_DEMO, projets: "tous", actif: true },
+    { id: "u10", nom: "Hamidou Bouba", fonction: "Magasinier", role: "magasinier", code: CODE_DEMO, projets: "tous", actif: true },
+    { id: "u5", nom: "Yapithe & Partners", fonction: "Auditeur (lecture seule)", role: "auditeur", code: CODE_DEMO, projets: "tous", actif: true },
+  ],
+  AGRI: [
+    { id: "u1", nom: "Hélène Mvondo", fonction: "Exploitante, gérante", role: "dg", code: CODE_DEMO, projets: "tous", actif: true },
+    { id: "u2", nom: "Aïcha Bello", fonction: "Contrôleuse de gestion", role: "controleur", code: CODE_DEMO, projets: "tous", actif: true },
+    { id: "u8", nom: "Martin Ekani", fonction: "Comptable / RAF", role: "comptable", code: CODE_DEMO, projets: "tous", actif: true },
+    { id: "u9", nom: "Joseph Nana", fonction: "Ingénieur agronome, chef d'exploitation", role: "chef_exploitation", code: CODE_DEMO, projets: "tous", actif: true },
+    { id: "u4", nom: "Brigitte Fouda", fonction: "Cheffe d'équipe", role: "chef_terrain", code: CODE_DEMO, projets: ["P3", "P4"], actif: true },
+    { id: "u7", nom: "Paul Atangana", fonction: "Chef d'équipe", role: "chef_terrain", code: CODE_DEMO, projets: ["P6"], actif: true },
+    { id: "u10", nom: "Rosine Abega", fonction: "Magasinière", role: "magasinier", code: CODE_DEMO, projets: "tous", actif: true },
+    { id: "u11", nom: "Dr Samuel Tchinda", fonction: "Vétérinaire et conseiller agricole (externe)", role: "conseiller", code: CODE_DEMO, projets: ["P3", "P4"], actif: true },
+    { id: "u5", nom: "Yapithe & Partners", fonction: "Auditeur (lecture seule)", role: "auditeur", code: CODE_DEMO, projets: "tous", actif: true },
+  ],
+};
 export const CODES_DEMO: Record<string, string> = new Proxy({}, { get: () => CODE_DEMO });
 /** Révision des démonstrations : une démo enregistrée sur l'appareil avec une révision plus ancienne est rechargée à neuf */
 export const DEMO_REV = 7; // 7 : destinataires du rapport de la semaine

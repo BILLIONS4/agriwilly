@@ -1,3 +1,4 @@
+import type { Adaptation } from "./adaptation";
 // Modèle de données du cœur commun (voir supabase/schema.sql pour la version serveur)
 import type { Filiere } from "./filiere";
 export type Secteur = "BTP" | "AGRI";
@@ -33,6 +34,7 @@ export interface Entreprise {
   objectifsCA?: Record<string, number>; // année « 2026 » → objectif de chiffre d'affaires
   telephone?: string; // WhatsApp du dirigeant : alertes et rapport du jour
   filiere?: Filiere; // AGRI : catégorie agricole, unités, étapes, travaux et indicateurs de l'exploitation
+  adaptation?: Adaptation; // modules, règles, droits, champs sur mesure, intégrations, groupe
 }
 /** Volet du rapport de la semaine : ce que le destinataire a besoin de savoir, selon son rôle */
 export type Volet = "direction" | "finances" | "technique" | "equipe" | "magasin" | "sante";
@@ -129,6 +131,7 @@ export interface Depense {
   validations: { par: string; le: string; niveau: "controleur" | "dg" }[];
   motifRejet?: string;
   creeLe: string;
+  extra?: Record<string, string>; // champs sur mesure de l'entreprise
 }
 export interface Avancement {
   id: string;
@@ -146,6 +149,7 @@ export interface Avancement {
   statut: Statut;
   validePar?: string;
   motifRejet?: string;
+  extra?: Record<string, string>; // champs sur mesure de l'entreprise
 }
 export interface Recette {
   id: string;
@@ -159,6 +163,7 @@ export interface Recette {
   echeance?: string;
   auteurId: string;
   clientId?: string; livraisonId?: string; // AGRI : vente issue d'un bon de livraison
+  extra?: Record<string, string>; // champs sur mesure de l'entreprise
 }
 export interface Journal {
   id: string;

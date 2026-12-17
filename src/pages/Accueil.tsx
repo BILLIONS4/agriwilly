@@ -1,309 +1,299 @@
-// Page d'accueil de Project Performance Manager, construite avec le moteur scroll-craft.
-// Grammaire « scène partagée » : deux colonnes tenues pendant tout le défilement, sans pilotage à gauche,
-// avec l'application à droite. Le séparateur porte les deux noms et l'avancée de l'argument ; à la fin
-// il glisse jusqu'au bord et la colonne de droite prend toute la largeur pour la clôture.
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight } from "lucide-react";
-import "@/vendor/scrollcraft/scrollcraft.js";
-import "@/accueil.css";
-import { ouvrirLegal, CABINET } from "@/components/legal";
+// Page d'accueil de Chronos : écran d'ouverture et de connexion (identifiant + code personnel),
+// avec les profils de test des deux démonstrations (BTP et Agriculture).
+import { useMemo, useRef, useState } from "react";
+import { Eye, EyeOff, HardHat, Sprout, Truck, Warehouse, Users, Coins, ChartNoAxesCombined, Settings, Building2, Plus, CircleHelp, FileText, CircleCheck, WifiOff, LogIn, FlaskConical } from "lucide-react";
+import { useStore } from "@/lib/store";
+import { UTILISATEURS_DEMO, CODE_DEMO } from "@/lib/seed";
+import { accueilRole } from "@/lib/perm";
+import { JOURS_ESSAI } from "@/lib/console";
 import { aller } from "@/lib/router";
-import pointage from "@/assets/accueil/pointage.jpg";
-import magasin from "@/assets/accueil/magasin.jpg";
-import terrainMobile from "@/assets/accueil/terrain-mobile.jpg";
-import avances from "@/assets/accueil/avances.jpg";
-import tresorerie from "@/assets/accueil/tresorerie.jpg";
-import ecarts from "@/assets/accueil/ecarts.jpg";
-import pAerienne from "@/assets/accueil/palmeraie-aerienne.jpg";
-import pPalmeraie from "@/assets/accueil/palmeraie.jpg";
-import pMaraichage from "@/assets/intro/agri-maraichage.jpg";
-import pRegimes from "@/assets/accueil/regimes.jpg";
-import pRecolte from "@/assets/accueil/recolte-palme.jpg";
-import pMoisson from "@/assets/accueil/moisson-soir.jpg";
-import planCiel from "@/assets/accueil/plans/ciel.webp";
-import planChamp from "@/assets/accueil/plans/champ.webp";
-import planTracteur from "@/assets/accueil/plans/tracteur.webp";
-import planSol from "@/assets/accueil/plans/sol-avant.webp";
-import { LogoYapithe } from "@/components/ui";
+import { CABINET, ouvrirLegal } from "@/components/legal";
+import { Dialog, LogoYapithe, formulaire, envoyer } from "@/components/ui";
+import { BoutonInstaller } from "@/components/pwa";
+import type { Role, Secteur } from "@/lib/types";
+import logo from "@/assets/chronos-logo.png";
 
-declare global { interface Window { ScrollCraft: { mount: (root: Element, opts?: object) => { destroy: () => void; layout: () => void } } } }
+const SOUVENIR = "chronos-souvenir";
+const VERSION = "2026.12";
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const initiales = (nom: string) => nom.replace(/^(Dr|M\.|Mme|Mlle)\s+/i, "").split(/[\s-]+/).filter(Boolean).slice(0, 2).map((m) => m[0]?.toUpperCase()).join("");
+const lireSouvenir = () => { try { return JSON.parse(localStorage.getItem(SOUVENIR) ?? "null") as { identifiant: string; profilId?: string } | null; } catch { return null; } };
 
-
-// Les cinq étapes de l'argument : ce qui fuit sans pilotage, ce que l'outil fait à la place
-const ETAPES = [
-  { nom: "Équipes", photo: pPalmeraie, alt: "Allée d'une palmeraie à huile",
-    sans: "Un cahier de pointage, et des heures que personne ne peut vérifier.",
-    titre: "Chaque personne pointée sur sa parcelle.", texte: "Photo ou émargement, position GPS quand le réseau suit, et rien ne se perd quand il ne suit pas.",
-    ecran: pointage, legende: "Pointages de la semaine" },
-  { nom: "Intrants", photo: pMaraichage, alt: "Productrice au travail dans une parcelle maraîchère",
-    sans: "Des sacs d'engrais sortis du magasin, jamais arrivés au champ.",
-    titre: "Du magasin à la parcelle, chaque sac a une trace.", texte: "Le chef d'équipe confirme ce qu'il a reçu, appliqué et rapporté. Un écart déclenche une alerte.",
-    ecran: magasin, telephone: terrainMobile, legende: "Sorties du magasin et confirmation sur le terrain" },
-  { nom: "Avances", photo: pRegimes, alt: "Régimes de noix de palme mûrs sur le palmier",
-    sans: "Des avances données de la main à la main, oubliées le jour de la paie.",
-    titre: "Les avances se retiennent seules sur la paie.", texte: "Un reçu à signer pour ceux qui n'ont pas de téléphone, et le reste à retenir suivi personne par personne.",
-    ecran: avances, legende: "Avances et retenues" },
-  { nom: "Trésorerie", photo: pRecolte, alt: "Tas de régimes de palme récoltés, prêts à partir",
-    sans: "Le trou dans la caisse, on le découvre en fin de mois.",
-    titre: "Le point du soir arrive sur WhatsApp.", texte: "Ce qui est entré, ce qui est sorti, le solde en caisse et en banque, ce qu'il faudra payer dans les sept jours.",
-    ecran: tresorerie, legende: "Trésorerie du jour" },
-  { nom: "Marge", photo: pMoisson, alt: "Moissonneuse-batteuse dans un champ de blé au coucher du soleil",
-    sans: "La marge de la campagne se devine, une fois la récolte vendue.",
-    titre: "La marge se lit au franc près, avant la fin.", texte: "Coût au kilo, seuil de rentabilité et écarts expliqués : prix de vente, rendement, dépenses.",
-    ecran: ecarts, legende: "Analyse des écarts" },
-] as const;
-
-// Calendrier de l'acte unique (fraction du défilement)
-const T = { etapes: 0.08, pas: 0.118, pliage: [0.69, 0.76], fin: 0.745 } as const;
-const fen = (i: number) => [T.etapes + i * T.pas, T.etapes + i * T.pas + T.pas * 1.16] as const;
-const lisse = (x: number) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-
-// ── Scène d'ouverture en profondeur (méthode « hero-depth » de scroll-craft) ──
-// Une photo découpée en plans : ciel et soleil, champ, tracteur détouré, poussière, sol du premier plan.
-// Chaque plan grandit à sa vitesse autour de son point d'appui (le tracteur reste posé sur sa roue arrière),
-// le titre est rangé entre le champ et le tracteur, et le pointeur décale légèrement chaque plan.
-const IMG = { w: 1197, h: 702 };
-const PLANS: Record<string, { pivot: [number, number]; echelle: number; pointeur: number; glisse?: number }> = {
-  ciel: { pivot: [710, 298], echelle: 0.05, pointeur: 5 },
-  champ: { pivot: [600, 329], echelle: 0.1, pointeur: 10 },
-  tracteur: { pivot: [301, 551], echelle: 0.22, pointeur: 17, glisse: 0.018 },
-  poussiere: { pivot: [400, 540], echelle: 0.28, pointeur: 24 },
-  sol: { pivot: [600, 702], echelle: 0.34, pointeur: 30 },
-};
-
-function useScenePlans(acte: React.RefObject<HTMLElement | null>, boite: React.RefObject<HTMLDivElement | null>, poussiere: React.RefObject<HTMLCanvasElement | null>, entree: React.MouseEvent | null) {
-  void entree;
-  useEffect(() => {
-    const a = acte.current, b = boite.current, cv = poussiere.current;
-    if (!a || !b || !cv) return;
-    const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const fin = matchMedia("(hover: hover) and (pointer: fine)").matches && !reduit;
-    const ctx = cv.getContext("2d");
-    const plans = [...b.querySelectorAll<HTMLElement>("[data-plan]")];
-    const texte = a.querySelector<HTMLElement>(".ppm-heros-titre"), suite = a.querySelector<HTMLElement>(".ppm-heros-suite"), nuit = a.querySelector<HTMLElement>(".ppm-heros-nuit");
-    let W = 0, H = 0, s = 1, ox = 0, oy = 0, f = 0, visible = true, mx = 0, my = 0, cx = 0, cy = 0;
-    const versBoite = (x: number, y: number) => [ox + x * s, oy + y * s] as const;
-    // Correspondance image → boîte (object-fit: cover, position lue dans le CSS)
-    const mesurer = () => {
-      W = b.clientWidth; H = b.clientHeight;
-      s = Math.max(W / IMG.w, H / IMG.h);
-      const pos = getComputedStyle(b).getPropertyValue("--cadre-x").trim();
-      const px = pos ? parseFloat(pos) / 100 : 0.5;
-      ox = (W - IMG.w * s) * px; oy = (H - IMG.h * s) * 0.5;
-      for (const el of plans) {
-        const d = PLANS[el.dataset.plan!]; if (!d) continue;
-        const [x, y] = versBoite(d.pivot[0], d.pivot[1]);
-        el.style.transformOrigin = `${x}px ${y}px`;
-      }
-      const r = Math.min(devicePixelRatio, 1.5);
-      cv.width = Math.round(W * r); cv.height = Math.round(H * r); ctx?.setTransform(r, 0, 0, r, 0, 0);
-      b.style.setProperty("--ox", `${ox}px`); b.style.setProperty("--oy", `${oy}px`); b.style.setProperty("--iw", `${IMG.w * s}px`); b.style.setProperty("--ih", `${IMG.h * s}px`);
-    };
-    // Poussière soulevée par les roues, et quelques grains dans la lumière du soleil
-    const grains = Array.from({ length: 130 }, (_, i) => ({ i, t: Math.random(), v: 0.04 + Math.random() * 0.09, x0: 250 + Math.random() * 380, y0: 470 + Math.random() * 90, dx: -(60 + Math.random() * 260), dy: -(30 + Math.random() * 150), r: 0.6 + Math.random() * 2.2, a: 0.12 + Math.random() * 0.4, soleil: i % 5 === 0 }));
-    const dessiner = (p: number, dt: number) => {
-      if (!ctx) return;
-      ctx.clearRect(0, 0, W, H);
-      ctx.globalCompositeOperation = "lighter";
-      for (const g of grains) {
-        g.t = (g.t + dt * g.v * (1 + p * 1.5)) % 1;
-        const k = g.t;
-        const x = g.soleil ? 560 + (g.x0 - 250) * 0.9 + g.dx * 0.2 * k : g.x0 + g.dx * k;
-        const y = g.soleil ? 180 + (g.y0 - 470) * 1.6 + g.dy * 0.3 * k : g.y0 + g.dy * k;
-        const [bx, by] = versBoite(x, y);
-        const al = g.a * Math.sin(Math.PI * k) * (g.soleil ? 0.7 : 1);
-        ctx.fillStyle = `rgba(255, 214, 160, ${al.toFixed(3)})`;
-        ctx.beginPath(); ctx.arc(bx, by, g.r * s * (1 + p * 0.4), 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.globalCompositeOperation = "source-over";
-    };
-    let avant = performance.now();
-    const image = () => {
-      f = 0;
-      if (!visible) return;
-      const t = performance.now(), dt = Math.min(0.05, (t - avant) / 1000); avant = t;
-      const p = reduit ? 0 : Math.max(0, Math.min(1, parseFloat(a.style.getPropertyValue("--sc-p")) || 0));
-      cx += (mx - cx) * Math.min(1, dt * 4); cy += (my - cy) * Math.min(1, dt * 4);
-      const e = p * p * (3 - 2 * p);
-      for (const el of plans) {
-        const d = PLANS[el.dataset.plan!]; if (!d) continue;
-        const k = 1 + d.echelle * e;
-        el.style.transform = `translate3d(${(cx * d.pointeur + (d.glisse ?? 0) * e * W).toFixed(2)}px, ${(cy * d.pointeur * 0.6).toFixed(2)}px, 0) scale(${k.toFixed(4)})`;
-      }
-      if (texte) { texte.style.transform = `translate3d(${(cx * 7).toFixed(2)}px, ${(-46 * e + cy * 4).toFixed(2)}px, 0) scale(${(1 - 0.07 * e).toFixed(4)})`; texte.style.opacity = String(1 - Math.max(0, Math.min(1, (p - 0.38) / 0.36))); }
-      if (suite) suite.style.opacity = String(1 - Math.max(0, Math.min(1, (p - 0.22) / 0.28)));
-      if (nuit) nuit.style.opacity = String(Math.max(0, Math.min(1, (p - 0.66) / 0.34)) * 0.88);
-      dessiner(p, reduit ? 0 : dt);
-      f = requestAnimationFrame(image);
-    };
-    const bouge = (ev: PointerEvent) => { mx = (ev.clientX / innerWidth - 0.5) * 2; my = (ev.clientY / innerHeight - 0.5) * 2; };
-    const io = new IntersectionObserver(([en]) => { visible = en.isIntersecting && !document.hidden; if (visible && !f) { avant = performance.now(); f = requestAnimationFrame(image); } });
-    io.observe(b);
-    const ro = new ResizeObserver(mesurer); ro.observe(b);
-    if (fin) addEventListener("pointermove", bouge, { passive: true });
-    mesurer(); f = requestAnimationFrame(image);
-    return () => { cancelAnimationFrame(f); io.disconnect(); ro.disconnect(); removeEventListener("pointermove", bouge); };
-  }, [acte, boite, poussiere]);
-}
-
-// Entrée façon applications Yapithe : un cercle s'ouvre depuis le bouton
-function useEntree() {
-  const [t, setT] = useState<{ x: number; y: number; r: number } | null>(null);
-  const entrer = (e: React.MouseEvent, cible: string) => {
-    e.preventDefault();
-    const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const x = b.left + b.width / 2, y = b.top + b.height / 2;
-    const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { aller(cible); return; }
-    setT({ x, y, r });
-    setTimeout(() => { aller(cible); setT(null); }, 620);
-  };
-  const voile = t && <div className="entree-transition" style={{ left: t.x - t.r, top: t.y - t.r, width: t.r * 2, height: t.r * 2 }} />;
-  return { entrer, voile };
-}
+interface Candidat { profilId: string; userId: string; role: Role; entreprise: string; ville: string; demo: boolean; secteur: Secteur }
 
 export function Accueil() {
-  const racine = useRef<HTMLDivElement>(null);
-  const acte = useRef<HTMLElement>(null);
-  const scene = useRef<HTMLDivElement>(null);
-  const heros = useRef<HTMLElement>(null);
-  const plans = useRef<HTMLDivElement>(null);
-  const grains = useRef<HTMLCanvasElement>(null);
-  const { entrer, voile } = useEntree();
-  useScenePlans(heros, plans, grains, null);
-  const CTA = "Accéder à mon espace";
+  const { profils, donneesProfil, connecterDans, chargerDemo, enLigne } = useStore();
+  const memo = useMemo(lireSouvenir, []);
+  const [identifiant, setIdentifiant] = useState(memo?.identifiant ?? "");
+  const [code, setCode] = useState("");
+  const [voir, setVoir] = useState(false);
+  const [souvenir, setSouvenir] = useState(!!memo);
+  const [oubli, setOubli] = useState(false);
+  const [erreur, setErreur] = useState("");
+  const [patiente, setPatiente] = useState(false);
+  const [prefere, setPrefere] = useState<string | undefined>(memo?.profilId); // id d'entreprise, ou « demo:BTP » / « demo:AGRI »
+  const [choix, setChoix] = useState<Candidat[] | null>(null);
+  const [onglet, setOnglet] = useState<Secteur>("BTP");
+  const [doc, setDoc] = useState(false);
+  const bouton = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    const el = racine.current, a = acte.current, st = scene.current;
-    if (!el || !a || !st) return;
-    const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const api = window.ScrollCraft.mount(el);
-    let f = 0;
+  const candidats = (): Candidat[] => {
+    const n = norm(identifiant);
+    if (!n) return [];
+    return profils.flatMap((pr) => (donneesProfil(pr.id)?.utilisateurs ?? [])
+      .filter((u) => u.actif && norm(u.nom) === n)
+      .map((u) => ({ profilId: pr.id, userId: u.id, role: u.role, entreprise: pr.nom, ville: pr.ville, demo: pr.demo, secteur: pr.secteur })));
+  };
 
-    // Lecture de l'avancée de l'acte (publiée par le moteur) et calcul de la scène
-    const lire = () => {
-      f = requestAnimationFrame(lire);
-      const p = parseFloat(a.style.getPropertyValue("--sc-p")) || 0;
-      // Séparateur : 50 % au départ, la balance penche à chaque étape, puis il glisse au bord
-      const avance = lisse((p - T.etapes) / (T.pas * 5));
-      let sep = reduit ? 0.5 : 0.5 - 0.13 * avance;
-      const pli = lisse((p - T.pliage[0]) / (T.pliage[1] - T.pliage[0]));
-      sep = reduit ? (pli > 0.5 ? 0 : 0.5) : sep * (1 - pli);
-      const enEtape = p > T.etapes + 0.02 && p < T.pliage[0] + 0.02;
-      st.style.setProperty("--sep", sep.toFixed(4));
-      st.style.setProperty("--recul", (enEtape ? 1 : 0).toString());
-      const pas = Math.max(1, Math.min(5, Math.floor((p - T.etapes) / T.pas + 0.15) + 1));
-      st.dataset.pas = String(p < T.etapes ? 0 : pas);
-      st.dataset.phase = p < T.etapes ? "accueil" : p < T.pliage[0] ? "etapes" : "fin";
-    };
-    f = requestAnimationFrame(lire);
+  const ouvrir = async (c: Candidat) => {
+    setPatiente(true);
+    const err = await connecterDans(c.profilId, c.userId, code);
+    setPatiente(false);
+    if (err) { setErreur(err); setCode(""); setChoix(null); return; }
+    try { if (souvenir) localStorage.setItem(SOUVENIR, JSON.stringify({ identifiant: identifiant.trim(), profilId: c.profilId })); else localStorage.removeItem(SOUVENIR); } catch { /* stockage indisponible */ }
+    aller(accueilRole(c.role));
+  };
 
+  const entrer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (patiente) return;
+    setErreur(""); setChoix(null);
+    if (!identifiant.trim()) { setErreur("Saisissez votre identifiant : votre prénom et votre nom, tels que votre entreprise les a enregistrés."); return; }
+    if (code.length < 4) { setErreur("Saisissez votre code personnel (4 à 6 chiffres)."); return; }
+    let cs = candidats();
+    if (cs.length === 0) { setErreur("Identifiant inconnu sur cet appareil. Vérifiez l'orthographe, choisissez un profil de test ou ouvrez votre espace entreprise."); return; }
+    if (cs.length > 1 && prefere) {
+      const p = prefere.startsWith("demo:") ? cs.filter((c) => c.demo && c.secteur === prefere.slice(5)) : cs.filter((c) => c.profilId === prefere);
+      if (p.length === 1) cs = p;
+    }
+    if (cs.length > 1) { setChoix(cs); return; }
+    await ouvrir(cs[0]);
+  };
 
-    return () => { cancelAnimationFrame(f); api.destroy(); };
-  }, []);
+  // Un profil de test remplit l'identifiant et le code : il ne reste qu'à cliquer sur « Se connecter »
+  const choisirTest = (s: Secteur, nom: string) => {
+    chargerDemo(s);
+    setIdentifiant(nom); setCode(CODE_DEMO); setPrefere("demo:" + s); setErreur(""); setChoix(null); setOubli(false);
+    requestAnimationFrame(() => bouton.current?.focus());
+  };
 
   return (
-    <div ref={racine} className="vitrine-ppm">
-      <span data-sc-progress aria-hidden="true" />
-      <div className="sc-grain" aria-hidden="true" />
-      <main>
-        <section ref={heros} data-sc-act="pin" data-sc-span="2.3" aria-label="Accueil">
-          <div data-sc-stage className="sc-stage ppm-heros">
-            <div ref={plans} className="ppm-plans">
-              <img className="ppm-plan" data-plan="ciel" src={planCiel} alt="" />
-              <img className="ppm-plan" data-plan="champ" src={planChamp} alt="" />
-              <div className="ppm-heros-titre">
-                <h1 className="ppm-titre ppm-titre--heros">Du champ au chantier, chaque franc laisse une trace.</h1>
-              </div>
-              <img className="ppm-plan" data-plan="tracteur" src={planTracteur} alt="Tracteur au travail dans un champ, au coucher du soleil" />
-              <canvas ref={grains} className="ppm-plan ppm-poussiere" data-plan="poussiere" aria-hidden="true" />
-              <img className="ppm-plan" data-plan="sol" src={planSol} alt="" />
-            </div>
-            <div className="ppm-heros-coin" aria-hidden="true" />
-            <div className="ppm-heros-nuit" aria-hidden="true" />
-            <header className="ppm-heros-barre">
-              <a href="#/acces" className="ppm-cta ppm-cta--petit" onClick={(e) => entrer(e, "/acces")}>{CTA}</a>
-            </header>
-            <div className="ppm-heros-suite">
-              <p className="ppm-sous">Le pilotage des exploitations agricoles et des chantiers, heure par heure : équipes, intrants, avances, trésorerie, marge.</p>
-              <a href="#/acces" className="ppm-cta" onClick={(e) => entrer(e, "/acces")}>{CTA}<ArrowRight size={18} /></a>
+    <div className="chr-page">
+      <aside className="chr-visuel" aria-hidden="true"><Illustration /></aside>
+
+      <div className="chr-droite">
+        <main className="chr-contenu page-enter">
+          <div className="chr-marque">
+            <img src={logo} alt="" width={52} height={52} className="chr-logo" />
+            <div className="min-w-0">
+              <p className="chr-nom">CHRONOS</p>
+              <p className="chr-baseline">Pilotage des projets de terrain · BTP et Agriculture</p>
             </div>
           </div>
-        </section>
-        <section ref={acte} data-sc-act="pin" data-sc-span="8.5" aria-label="Sans pilotage, avec Project Performance Manager">
-          <div ref={scene} data-sc-stage className="ppm-scene" data-phase="accueil" data-pas="0">
-            {/* Fond : la photo d'ouverture recomposée (ciel, champ, tracteur, premier plan), sans mouvement */}
-            <div className="ppm-fond" aria-hidden="true"><img src={planCiel} alt="" /><img src={planChamp} alt="" /><img src={planTracteur} alt="" /><img src={planSol} alt="" /></div>
-            <div className="ppm-voile-droit" aria-hidden="true" />
 
-            {/* Colonne de gauche : sans pilotage. Découpée par le séparateur. */}
-            <div className="ppm-gauche">
-              <figure className="ppm-photo" data-sc-cue={`0 ${fen(0)[0] + 0.03} 0`}><img src={pAerienne} alt="Vue aérienne d'une grande palmeraie traversée par une piste" /></figure>
-              {ETAPES.map((e, i) => (
-                <figure key={e.nom} className="ppm-photo" data-sc-cue={i === 4 ? `${fen(i)[0] - 0.02} ${T.pliage[1]} 0.25 0.1` : `${fen(i)[0] - 0.02} ${fen(i)[1]} 0.25`}><img src={e.photo} alt={e.alt} /></figure>
-              ))}
-              <div className="ppm-voile-gauche" aria-hidden="true" />
-              <div className="ppm-texte-gauche">
-                <div data-sc-cue={`0 ${fen(0)[0] + 0.02} 0`}>
-                  <h2 className="ppm-titre-sans">Sans pilotage, l'argent part sans bruit.</h2>
-                  <p className="ppm-sous">Au champ comme au chantier.</p>
-                </div>
-                {ETAPES.map((e, i) => <p key={e.nom} className="ppm-phrase-sans" data-sc-cue={`${fen(i)[0]} ${fen(i)[1]}`}>{e.sans}</p>)}
+          <h1 className="chr-titre">Bienvenue sur Chronos</h1>
+          <p className="chr-sous">Votre espace de travail unifié pour piloter vos chantiers, vos campagnes et vos équipes</p>
+
+          <section className="chr-carte" aria-labelledby="chr-carte-titre">
+            <h2 id="chr-carte-titre" className="chr-carte-titre">Bonjour et bienvenue dans votre espace de pilotage</h2>
+            <p className="chr-carte-sous">Connectez-vous pour accéder à vos projets, vos validations et vos tableaux de bord</p>
+
+            <form {...formulaire(entrer)} className="mt-5 grid gap-4">
+              <div className="chr-champ">
+                <label htmlFor="chr-id">Identifiant</label>
+                <input id="chr-id" className="input" autoComplete="username" value={identifiant} placeholder="Prénom et nom, ex. Aïcha Bello"
+                  onChange={(e) => { setIdentifiant(e.target.value); setErreur(""); setChoix(null); setPrefere(undefined); }} />
               </div>
-            </div>
-
-            {/* Séparateur : les deux noms et l'avancée de l'argument */}
-            <div className="ppm-sep" aria-hidden="true">
-              <span className="ppm-sep-trait" />
-              <span className="ppm-sep-nom ppm-sep-nom--g">Sans pilotage</span>
-              <span className="ppm-sep-nom ppm-sep-nom--d">Avec Project Performance Manager</span>
-              <ol className="ppm-sep-pas">{ETAPES.map((e, i) => <li key={e.nom} data-i={i + 1}><span>{e.nom}</span></li>)}</ol>
-            </div>
-
-            <header className="ppm-marque">
-              <a href="#/acces" className="ppm-cta ppm-cta--petit" onClick={(e) => entrer(e, "/acces")}>{CTA}</a>
-            </header>
-            {/* Colonne de droite : l'application */}
-            <div className="ppm-droite">
-              <div className="ppm-texte-droit">
-                <div className="ppm-bloc" data-sc-cue={`0 ${fen(0)[0] + 0.02} 0`}>
-                  <h2 className="ppm-titre-etape" data-sc-kinetic="lines">Avec Project Performance Manager, chaque dépense a un nom.</h2>
-                  <p className="ppm-sous">Cinq moments de la journée où tout se joue.</p>
+              <div className="chr-champ">
+                <label htmlFor="chr-code">Code personnel</label>
+                <div className="relative">
+                  <input id="chr-code" className="input tabular pr-12" inputMode="numeric" autoComplete="current-password" maxLength={6} type={voir ? "text" : "password"}
+                    value={code} placeholder="4 à 6 chiffres" onChange={(e) => { setCode(e.target.value.replace(/\D/g, "")); setErreur(""); }} />
+                  <button type="button" className="chr-oeil" onClick={() => setVoir((v) => !v)} aria-label={voir ? "Masquer le code" : "Afficher le code"} aria-pressed={voir}>{voir ? <EyeOff size={18} /> : <Eye size={18} />}</button>
                 </div>
-                {ETAPES.map((e, i) => (
-                  <div key={e.nom} className="ppm-bloc" data-sc-cue={`${fen(i)[0]} ${fen(i)[1]}`}>
-                    <h2 className="ppm-titre-etape">{e.titre}</h2>
-                    <p className="ppm-sous">{e.texte}</p>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="chr-coche"><input type="checkbox" checked={souvenir} onChange={(e) => setSouvenir(e.target.checked)} />Se souvenir de moi</label>
+                <button type="button" className="chr-lien" onClick={() => setOubli((o) => !o)} aria-expanded={oubli}>Code oublié ?</button>
+              </div>
+              {oubli && <p className="chr-note">Seul le responsable de votre entreprise peut vous attribuer un nouveau code, depuis « Paramètres et accès », rubrique « Utilisateurs et rôles ».</p>}
+
+              {choix && (
+                <div className="chr-choix" role="group" aria-label="Choisir votre entreprise">
+                  <p className="text-sm font-semibold">Ce nom existe dans plusieurs entreprises de cet appareil : laquelle ?</p>
+                  <div className="mt-2 grid gap-2">
+                    {choix.map((c) => (
+                      <button key={c.profilId} type="button" className="chr-choix-item" onClick={() => ouvrir(c)} disabled={patiente}>
+                        {c.secteur === "BTP" ? <HardHat size={17} /> : <Sprout size={17} />}
+                        <span className="min-w-0 flex-1 text-left"><span className="block font-semibold">{c.entreprise}</span><span className="block text-xs text-muted-foreground">{c.ville}{c.demo ? " · démonstration" : ""}</span></span>
+                      </button>
+                    ))}
                   </div>
+                </div>
+              )}
+
+              {erreur && <p className="chr-erreur" role="alert">{erreur}</p>}
+
+              <button ref={bouton} type="button" onClick={envoyer(entrer)} className="chr-bouton" disabled={patiente}>
+                <LogIn size={18} />{patiente ? "Vérification…" : "Se connecter"}
+              </button>
+            </form>
+
+            <div className="chr-alternatives">
+              <button type="button" className="chr-secondaire" onClick={() => aller("/acces")}><Building2 size={16} />Mon espace entreprise</button>
+              <button type="button" className="chr-secondaire" onClick={() => aller("/activation")}><Plus size={16} />Créer mon entreprise</button>
+            </div>
+
+            <div className="chr-tests">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="chr-tests-titre"><FlaskConical size={15} />Profils de test</p>
+                <span className="chr-tests-code">Code de tous les profils : <b className="tabular">{CODE_DEMO}</b></span>
+              </div>
+              <div className="chr-onglets" role="tablist" aria-label="Démonstration">
+                {(["BTP", "AGRI"] as Secteur[]).map((s) => (
+                  <button key={s} type="button" role="tab" aria-selected={onglet === s} className={`chr-onglet ${onglet === s ? "actif" : ""}`} onClick={() => setOnglet(s)}>
+                    {s === "BTP" ? <HardHat size={15} /> : <Sprout size={15} />}{s === "BTP" ? "BTP · Bâtir Plus SARL" : "Agriculture · Ferme Les Collines"}
+                  </button>
                 ))}
               </div>
-              {ETAPES.map((e, i) => (
-                <figure key={e.nom} className={`ppm-ecran ${"telephone" in e ? "ppm-ecran--double" : ""}`} data-sc-cue={`${fen(i)[0] + 0.01} ${fen(i)[1] - 0.01}`}>
-                  <div className="ppm-ecran-cadre" data-sc-reveal="up" data-sc-reveal-at={`${fen(i)[0] + 0.004} ${fen(i)[0] + 0.034}`}>
-                    <img src={e.ecran} alt={`Écran réel de l'application : ${e.legende.toLowerCase()}`} loading="lazy" />
-                  </div>
-                  {"telephone" in e && <div className="ppm-telephone"><img src={e.telephone} alt="Écran réel sur téléphone : intrants à confirmer sur la parcelle" loading="lazy" /></div>}
-                  <figcaption>{e.legende} · écran réel, données de démonstration</figcaption>
-                </figure>
-              ))}
+              <div className="chr-profils" role="tabpanel">
+                {UTILISATEURS_DEMO[onglet].map((u) => {
+                  const actif = prefere === "demo:" + onglet && norm(identifiant) === norm(u.nom);
+                  return (
+                    <button key={u.id} type="button" className={`chr-profil ${actif ? "actif" : ""}`} onClick={() => choisirTest(onglet, u.nom)} aria-pressed={actif}>
+                      <span className="chr-avatar">{initiales(u.nom)}</span>
+                      <span className="min-w-0 flex-1 text-left"><span className="block text-[13px] font-semibold leading-snug">{u.nom}</span><span className="block text-[11.5px] leading-snug text-muted-foreground">{u.fonction}</span></span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+          </section>
+        </main>
 
-            {/* Clôture : la colonne de droite a gagné toute la largeur */}
-            <div className="ppm-fin" data-sc-cue={`${T.fin - 0.025} 2 0.05 0`} data-sc-rise="0">
-              <h2 className="ppm-titre">Reprenez la main sur votre campagne ou votre chantier.</h2>
-              <p className="ppm-sous">Profil Agriculture et profil BTP dans la même application. La démonstration est ouverte à tous.</p>
-              <a href="#/acces" className="ppm-cta" onClick={(e) => entrer(e, "/acces")}>{CTA}<ArrowRight size={18} /></a>
-              <footer className="ppm-pied">
-                <LogoYapithe blanc taille={0.5} />
-                <span>{CABINET.nom} · Carrefour Bastos, Yaoundé · {CABINET.site}</span>
-                <button type="button" onClick={() => ouvrirLegal("confidentialite")}>Confidentialité</button>
-                <button type="button" onClick={() => ouvrirLegal("conditions")}>Conditions</button>
-              </footer>
-            </div>
+        <footer className="chr-pied">
+          <div className="chr-pied-liens">
+            <a href={`https://wa.me/${CABINET.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer"><CircleHelp size={15} />Besoin d'aide ? Contacter le support technique</a>
+            <button type="button" onClick={() => setDoc(true)}><FileText size={15} />Documentation</button>
+            <span className={enLigne ? "chr-etat" : "chr-etat hors"}>{enLigne ? <CircleCheck size={15} /> : <WifiOff size={15} />}État du système : <b>{enLigne ? "Opérationnel" : "Hors connexion, vos données restent disponibles"}</b></span>
+            <BoutonInstaller className="chr-installer" />
           </div>
-        </section>
-      </main>
-      {voile}
+          <div className="chr-pied-bas">
+            <span>Version {VERSION} · © {new Date().getFullYear()} Chronos</span>
+            <span className="chr-powered">Powered by <LogoYapithe taille={0.42} /></span>
+            <span>{CABINET.nom} · Carrefour Bastos, Yaoundé · <a href={`https://${CABINET.site}`} target="_blank" rel="noopener noreferrer">{CABINET.site}</a></span>
+            <span><button type="button" onClick={() => ouvrirLegal("confidentialite")}>Confidentialité</button> · <button type="button" onClick={() => ouvrirLegal("conditions")}>Conditions</button></span>
+          </div>
+        </footer>
+      </div>
+
+      <Dialog ouvert={doc} fermer={() => setDoc(false)} icone={FileText} titre="Documentation" sousTitre="L'essentiel pour bien démarrer avec Chronos"
+        pied={<button className="btn btn-primary" onClick={() => setDoc(false)}>J'ai compris</button>}>
+        <ol className="grid gap-4 text-sm leading-6">
+          <li className="chr-doc"><span>1</span><p><b>Se connecter.</b> Saisissez votre prénom et votre nom, tels que votre entreprise les a enregistrés, puis votre code personnel. « Se souvenir de moi » garde votre identifiant sur cet appareil.</p></li>
+          <li className="chr-doc"><span>2</span><p><b>Découvrir avec les profils de test.</b> Choisissez un profil BTP ou Agriculture : l'identifiant et le code se remplissent, il ne reste qu'à cliquer sur « Se connecter ». Chaque profil ne voit que ce que son rôle permet.</p></li>
+          <li className="chr-doc"><span>3</span><p><b>Créer votre entreprise.</b> « Créer mon entreprise » ouvre un essai gratuit de {JOURS_ESSAI} jours, sans clé d'activation. La clé se saisit ensuite depuis votre espace.</p></li>
+          <li className="chr-doc"><span>4</span><p><b>Adapter Chronos à votre entreprise.</b> Une fois connecté, le responsable active les modules utiles, fixe ses règles de validation et ajoute ses champs sur mesure, dans « Adapter à mon entreprise ».</p></li>
+          <li className="chr-doc"><span>5</span><p><b>Travailler partout.</b> Chronos s'installe sur téléphone et ordinateur et fonctionne sans réseau : les saisies sont gardées sur l'appareil.</p></li>
+        </ol>
+      </Dialog>
+    </div>
+  );
+}
+
+// Engrenage : dents régulières autour d'un cercle
+function engrenage(cx: number, cy: number, r: number, dents: number, h = r * 0.2) {
+  const pas = (Math.PI * 2) / dents;
+  const pt = (rr: number, a: number) => `${(cx + rr * Math.cos(a)).toFixed(1)} ${(cy + rr * Math.sin(a)).toFixed(1)}`;
+  let d = "";
+  for (let i = 0; i < dents; i++) {
+    const a = i * pas;
+    d += `${i ? "L" : "M"}${pt(r - h, a)} L${pt(r, a + pas * 0.14)} L${pt(r, a + pas * 0.44)} L${pt(r - h, a + pas * 0.58)} `;
+  }
+  return d + "Z";
+}
+
+const C = { x: 200, y: 290 };
+const NOEUDS = [
+  { a: -90, Icone: Settings, chaud: true },
+  { a: -38, Icone: ChartNoAxesCombined },
+  { a: 0, Icone: Truck },
+  { a: 38, Icone: Sprout, chaud: true },
+  { a: 90, Icone: Coins },
+  { a: 142, Icone: Users },
+  { a: 180, Icone: Warehouse },
+  { a: -142, Icone: HardHat, chaud: true },
+].map((n) => ({ ...n, x: C.x + 158 * Math.cos((n.a * Math.PI) / 180), y: C.y + 158 * Math.sin((n.a * Math.PI) / 180) }));
+
+// Pistes de circuit qui partent des nœuds vers les bords
+const PISTES = ["M200 106 L200 58 L138 58", "M339 170 L366 143 L366 86", "M384 290 L400 290", "M339 410 L370 441 L370 512", "M200 474 L200 524 L262 524", "M61 410 L30 441 L30 468", "M16 290 L0 290", "M61 170 L34 143 L34 70"];
+const FINS = [[138, 58], [366, 86], [370, 512], [262, 524], [30, 468], [34, 70]];
+
+function Illustration() {
+  return (
+    <div className="chr-scene">
+      <svg viewBox="0 0 400 560" className="absolute inset-0 h-full w-full">
+        <defs>
+          <linearGradient id="chr-acier" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f4f6f5" /><stop offset=".55" stopColor="#c9d3ce" /><stop offset="1" stopColor="#8c9d95" /></linearGradient>
+          <linearGradient id="chr-acier2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#e9eeeb" /><stop offset="1" stopColor="#7f9189" /></linearGradient>
+          <filter id="chr-lueur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.2" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+          <radialGradient id="chr-halo"><stop offset="0" stopColor="#f2a65a" stopOpacity=".38" /><stop offset="1" stopColor="#f2a65a" stopOpacity="0" /></radialGradient>
+        </defs>
+
+        <circle cx={C.x} cy={C.y} r="150" fill="url(#chr-halo)" />
+        {/* pistes de circuit */}
+        <g stroke="rgba(255,255,255,.34)" strokeWidth="1.3" fill="none">
+          {PISTES.map((d) => <path key={d} d={d} />)}
+          {NOEUDS.map((n) => {
+            const r = (n.a * Math.PI) / 180;
+            return <line key={n.a} x1={C.x + 100 * Math.cos(r)} y1={C.y + 100 * Math.sin(r)} x2={C.x + 131 * Math.cos(r)} y2={C.y + 131 * Math.sin(r)} />;
+          })}
+        </g>
+        {FINS.map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="3.4" fill="#f4a259" filter="url(#chr-lueur)" className="chr-pulse" />)}
+
+        {/* anneaux */}
+        <g className="chr-rot-lent" style={{ transformOrigin: `${C.x}px ${C.y}px` }}>
+          <circle cx={C.x} cy={C.y} r="118" fill="none" stroke="rgba(255,255,255,.3)" strokeWidth="1.2" strokeDasharray="2 7" />
+        </g>
+        <g className="chr-rot-inv" style={{ transformOrigin: `${C.x}px ${C.y}px` }}>
+          <circle cx={C.x} cy={C.y} r="98" fill="none" stroke="#f2a65a" strokeWidth="2.4" strokeDasharray="96 30 46 70 30 60" strokeLinecap="round" filter="url(#chr-lueur)" opacity=".9" />
+          {[0, 120, 240].map((a) => <circle key={a} cx={C.x + 98 * Math.cos((a * Math.PI) / 180)} cy={C.y + 98 * Math.sin((a * Math.PI) / 180)} r="3.6" fill="#ffd2a6" filter="url(#chr-lueur)" />)}
+        </g>
+        {NOEUDS.map((n) => {
+          const r = (n.a * Math.PI) / 180;
+          return <circle key={n.a} cx={C.x + 118 * Math.cos(r)} cy={C.y + 118 * Math.sin(r)} r="3" fill="#f4a259" filter="url(#chr-lueur)" className="chr-pulse" />;
+        })}
+
+        {/* engrenage central */}
+        <g className="chr-rot" style={{ transformOrigin: `${C.x}px ${C.y}px` }}>
+          <path d={engrenage(C.x, C.y, 74, 12, 15)} fill="url(#chr-acier)" stroke="rgba(255,255,255,.7)" strokeWidth="1" />
+          <circle cx={C.x} cy={C.y} r="44" fill="none" stroke="rgba(30,60,48,.35)" strokeWidth="6" />
+        </g>
+        <circle cx={C.x} cy={C.y} r="29" fill="#0c2c20" stroke="rgba(255,255,255,.55)" strokeWidth="1.5" />
+        <circle cx={C.x} cy={C.y} r="12" fill="none" stroke="#f2a65a" strokeWidth="2" filter="url(#chr-lueur)" />
+
+        {/* petits engrenages */}
+        <g className="chr-rot-inv-vite" style={{ transformOrigin: "112px 500px" }}>
+          <path d={engrenage(112, 500, 28, 9, 7)} fill="url(#chr-acier2)" stroke="rgba(255,255,255,.6)" strokeWidth=".8" />
+          <circle cx="112" cy="500" r="10" fill="#123a2b" />
+        </g>
+        <g className="chr-rot-vite" style={{ transformOrigin: "300px 92px" }} opacity=".75">
+          <path d={engrenage(300, 92, 18, 8, 5)} fill="none" stroke="rgba(255,255,255,.55)" strokeWidth="1.4" />
+          <circle cx="300" cy="92" r="6" fill="none" stroke="rgba(255,255,255,.55)" strokeWidth="1.4" />
+        </g>
+
+        {/* petits graphiques et documents décoratifs */}
+        <g fill="rgba(255,255,255,.32)">
+          {[0, 1, 2, 3].map((i) => <rect key={i} x={46 + i * 9} y={234 - [10, 18, 14, 26][i]} width="5" height={[10, 18, 14, 26][i]} rx="1.2" />)}
+          {[0, 1, 2, 3].map((i) => <rect key={i} x={324 + i * 9} y={560 - 22 - [12, 20, 28, 16][i]} width="5" height={[12, 20, 28, 16][i]} rx="1.2" />)}
+        </g>
+        <g stroke="rgba(255,255,255,.3)" strokeWidth="1.6" strokeLinecap="round">
+          {[0, 1, 2, 3].map((i) => <line key={i} x1="334" x2={i === 3 ? 352 : 372} y1={346 + i * 7} y2={346 + i * 7} />)}
+        </g>
+      </svg>
+      {NOEUDS.map(({ a, x, y, Icone, chaud }) => (
+        <span key={a} className={`chr-noeud ${chaud ? "chaud" : ""}`} style={{ left: `${(x / 400) * 100}%`, top: `${(y / 560) * 100}%` }}><Icone /></span>
+      ))}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useKpi } from "@/lib/useKpi";
+import { ChampsSurMesure, champsManquants, nettoyer } from "@/components/surMesure";
 import { useState } from "react";
 import { ArrowLeft, Gauge, TrendingUp, Wallet, Activity, Wheat, Scale, Receipt, PencilLine, HandCoins, Printer } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -151,6 +152,7 @@ function Recettes({ p }: { p: Projet }) {
   const { d, moi, lectureSeule, ajouterRecette, encaisser } = useStore();
   const toast = useToast();
   const [nouv, setNouv] = useState(false);
+  const [extraRec, setExtraRec] = useState<Record<string, string>>({});
   const [enc, setEnc] = useState<string | null>(null);
   const [f, setF] = useState({ libelle: "", montant: "", kg: "", date: new Date().toISOString().slice(0, 10), echeance: "" });
   const [m, setM] = useState("");
@@ -170,7 +172,7 @@ function Recettes({ p }: { p: Projet }) {
           })}
         </tbody></table></div>
       )}
-      <Dialog ouvert={nouv} fermer={() => setNouv(false)} icone={Receipt} titre={agri ? "Enregistrer une vente" : "Émettre un décompte"} pied={<><button className="btn btn-outline" onClick={() => setNouv(false)}>Annuler</button><button className="btn btn-primary" disabled={!f.libelle || num(f.montant) <= 0} onClick={() => { ajouterRecette({ projetId: p.id, type: agri ? "vente" : "decompte", libelle: f.libelle, montant: num(f.montant), encaisse: 0, quantiteKg: agri ? num(f.kg) || undefined : undefined, date: f.date, echeance: f.echeance || undefined }); setNouv(false); setF({ ...f, libelle: "", montant: "", kg: "" }); toast("Recette enregistrée."); }}>Enregistrer</button></>}>
+      <Dialog ouvert={nouv} fermer={() => setNouv(false)} icone={Receipt} titre={agri ? "Enregistrer une vente" : "Émettre un décompte"} pied={<><button className="btn btn-outline" onClick={() => setNouv(false)}>Annuler</button><button className="btn btn-primary" disabled={!f.libelle || num(f.montant) <= 0} onClick={() => { const manque = champsManquants(d, "recette", extraRec); if (manque.length) { toast(`À renseigner : ${manque.join(", ")}.`); return; } ajouterRecette({ projetId: p.id, type: agri ? "vente" : "decompte", libelle: f.libelle, montant: num(f.montant), encaisse: 0, quantiteKg: agri ? num(f.kg) || undefined : undefined, date: f.date, echeance: f.echeance || undefined, extra: nettoyer(extraRec) }); setExtraRec({}); setNouv(false); setF({ ...f, libelle: "", montant: "", kg: "" }); toast("Recette enregistrée."); }}>Enregistrer</button></>}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Libellé"><input className="input" value={f.libelle} onChange={(e) => setF({ ...f, libelle: e.target.value })} placeholder={agri ? "Vente grossiste – lot 3" : "Décompte n° 2"} /></Field>
           <Field label={`Montant (${devise()})`}><input className="input tabular" inputMode="numeric" value={f.montant} onChange={(e) => setF({ ...f, montant: e.target.value })} /></Field>
@@ -178,6 +180,7 @@ function Recettes({ p }: { p: Projet }) {
           <Field label="Date"><input type="date" className="input" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
           <Field label="Échéance de paiement"><input type="date" className="input" value={f.echeance} onChange={(e) => setF({ ...f, echeance: e.target.value })} /></Field>
         </div>
+        <div className="mt-4"><ChampsSurMesure d={d} fait="recette" valeurs={extraRec} changer={setExtraRec} /></div>
       </Dialog>
       <Dialog ouvert={!!enc} fermer={() => setEnc(null)} icone={HandCoins} titre="Enregistrer un encaissement" pied={<><button className="btn btn-outline" onClick={() => setEnc(null)}>Annuler</button><button className="btn btn-primary" disabled={num(m) <= 0} onClick={() => { if (enc) encaisser(enc, num(m)); setEnc(null); setM(""); toast("Encaissement enregistré."); }}>Enregistrer</button></>}>
         <Field label={`Montant encaissé (${devise()})`}><input autoFocus className="input tabular" inputMode="numeric" value={m} onChange={(e) => setM(e.target.value)} /></Field>

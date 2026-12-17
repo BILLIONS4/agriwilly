@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { ChampsSurMesure, champsManquants, nettoyer } from "@/components/surMesure";
+import { reglesPour } from "@/lib/adaptation";
 import { Wallet, Ruler, Camera, CheckCircle2, ArrowLeft, MapPin, Clock, Users, NotebookPen, ShoppingCart, Lock, Siren } from "lucide-react";
 import { SortiesParcelles } from "@/pages/Intrants";
 import { estBloquee, raisonBlocage } from "@/lib/foncier";
@@ -26,6 +28,8 @@ export function Terrain() {
   const [occupe, setOccupe] = useState(false);
   const [dep, setDep] = useState({ uniteId: "", poste: "materiaux" as Poste, nature: "achat", libelle: "", fournisseur: "", montant: "", paiement: "especes" as Paiement, quantite: "", unite: "", pu: "", payee: true, facture: "" });
   const [av, setAv] = useState({ uniteId: "", pourcentage: "", stade: "", recolte: "", perte: "", note: "" });
+  const [extraDep, setExtraDep] = useState<Record<string, string>>({});
+  const [extraAv, setExtraAv] = useState<Record<string, string>>({});
   if (!d || !moi) return null;
   const p = d.projets.find((x) => x.id === projetId);
   const agri = p?.secteur === "AGRI";
@@ -38,7 +42,7 @@ export function Terrain() {
     try { setPhoto(await compresserPhoto(fi)); } catch { toast("Photo illisible, réessayez."); }
     setOccupe(false);
   };
-  const reset = () => { setMode(null); setPhoto(undefined); setDep({ ...dep, libelle: "", fournisseur: "", montant: "", quantite: "", pu: "", unite: "", facture: "" }); setAv({ uniteId: "", pourcentage: "", stade: "", recolte: "", perte: "", note: "" }); };
+  const reset = () => { setMode(null); setPhoto(undefined); setDep({ ...dep, libelle: "", fournisseur: "", montant: "", quantite: "", pu: "", unite: "", facture: "" }); setAv({ uniteId: "", pourcentage: "", stade: "", recolte: "", perte: "", note: "" }); setExtraDep({}); setExtraAv({}); };
   const num = (s: string) => Number(s.replace(/\s/g, "").replace(",", ".")) || 0;
 
   const enregistrerDepense = async (e: React.FormEvent) => {
@@ -49,8 +53,12 @@ export function Terrain() {
     const geo = await position();
     const montant = num(dep.montant) || num(dep.quantite) * num(dep.pu);
     if (!montant) { setOccupe(false); return toast("Indiquez le montant."); }
+    const manque = champsManquants(d, "depense", extraDep);
+    if (manque.length) { setOccupe(false); return toast(`À renseigner : ${manque.join(", ")}.`); }
+    const regleFacture = reglesPour(d, { poste: dep.poste, montant }, "factureObligatoire")[0];
+    if (regleFacture && !dep.facture.trim()) { setOccupe(false); return toast(`Règle « ${regleFacture.nom} » : le n° de facture ou de reçu est obligatoire.`); }
     ajouterDepense({ projetId: p.id, uniteId: dep.uniteId || p.unites[0].id, poste: dep.poste, nature: dep.nature, libelle: dep.libelle, fournisseur: dep.fournisseur, montant, date: new Date().toISOString().slice(0, 10), paiement: dep.paiement, photo, geo,
-      quantite: num(dep.quantite) || undefined, uniteMesure: dep.unite || undefined, prixUnitaire: num(dep.pu) || undefined, numeroFacture: dep.facture || undefined, regle: dep.payee ? montant : 0 });
+      quantite: num(dep.quantite) || undefined, uniteMesure: dep.unite || undefined, prixUnitaire: num(dep.pu) || undefined, numeroFacture: dep.facture || undefined, regle: dep.payee ? montant : 0, extra: nettoyer(extraDep) });
     setOccupe(false);
     toast(enLigne ? "Dépense enregistrée, en attente de validation." : "Dépense enregistrée sur l'appareil, en attente de validation.");
     reset();
@@ -63,10 +71,12 @@ export function Terrain() {
     const pourcentage = agri ? stade?.pct ?? 0 : Math.max(0, Math.min(100, num(av.pourcentage)));
     if (agri && estBloquee(d, p.id, uniteId)) return toast(`Parcelle bloquée (${raisonBlocage(d, p.id, uniteId)}) : aucun nouveau stade ni récolte jusqu'à la guérison.`);
     if (!photo) return toast("Une photo prise sur place est obligatoire.");
+    const manqueAv = champsManquants(d, "avancement", extraAv);
+    if (manqueAv.length) return toast(`À renseigner : ${manqueAv.join(", ")}.`);
     if (pourcentage < avancementUnite(d, p.id, uniteId)) return toast("L'avancement déclaré est inférieur au dernier avancement validé.");
     setOccupe(true);
     const geo = await position();
-    ajouterAvancement({ projetId: p.id, uniteId, pourcentage, stade: agri ? av.stade : undefined, recolteKg: num(av.recolte) || undefined, perteKg: num(av.perte) || undefined, note: av.note || (agri ? av.stade : "Constat sur site"), photo, geo, date: new Date().toISOString().slice(0, 10) });
+    ajouterAvancement({ projetId: p.id, uniteId, pourcentage, stade: agri ? av.stade : undefined, recolteKg: num(av.recolte) || undefined, perteKg: num(av.perte) || undefined, note: av.note || (agri ? av.stade : "Constat sur site"), photo, geo, date: new Date().toISOString().slice(0, 10), extra: nettoyer(extraAv) });
     setOccupe(false);
     toast("Avancement déclaré, en attente de validation.");
     reset();
@@ -112,6 +122,7 @@ export function Terrain() {
             <Field label="N° de facture ou de reçu (facultatif)"><input className="input" value={dep.facture} onChange={(e) => setDep({ ...dep, facture: e.target.value })} /></Field>
             <Field label="Paiement"><select className="input" value={dep.payee ? "1" : "0"} onChange={(e) => setDep({ ...dep, payee: e.target.value === "1" })}><option value="1">Déjà payée sur place</option><option value="0">À payer par la comptabilité</option></select></Field>
           </div>
+          <ChampsSurMesure d={d} fait="depense" valeurs={extraDep} changer={setExtraDep} />
           {(() => {
             const l = lignePoste(d, p.id, dep.uniteId || p.unites[0].id, dep.poste);
             if (!l.budget) return <p className="rounded-md bg-muted px-3 py-2.5 text-xs leading-5 text-muted-foreground">Aucun budget prévu pour ce poste sur cette {agri ? "parcelle" : "unité"} : la dépense sera signalée au contrôleur.</p>;
@@ -150,6 +161,7 @@ export function Terrain() {
             </>
           ) : <Field label="Avancement réalisé (%)"><input required className="input text-2xl font-bold tabular" inputMode="numeric" value={av.pourcentage} onChange={(e) => setAv({ ...av, pourcentage: e.target.value })} placeholder="0" /></Field>}
           <Field label="Observation"><textarea className="input" value={av.note} onChange={(e) => setAv({ ...av, note: e.target.value })} placeholder={agri ? "État de la culture, maladie, pluie…" : "Travaux faits, effectif, difficulté…"} /></Field>
+          <ChampsSurMesure d={d} fait="avancement" valeurs={extraAv} changer={setExtraAv} />
           <button type="button" onClick={envoyer(enregistrerAvancement)} className="btn btn-primary btn-lg w-full" disabled={occupe || (agri && estBloquee(d, p.id, av.uniteId || p.unites[0].id))}><CheckCircle2 />Déclarer</button>
         </form>
       ) : null}

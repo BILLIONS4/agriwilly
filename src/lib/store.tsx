@@ -1,5 +1,6 @@
 // Données de l'application : enregistrées sur l'appareil (fonctionne sans Internet).
 // Toutes les écritures passent par ce fichier : c'est le seul endroit à brancher sur Supabase.
+import { reglesPour } from "./adaptation";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Donnees, Depense, Avancement, Recette, Projet, Utilisateur, Entreprise, LigneBudget, Secteur, StyleEntreprise, DonneesAgri } from "./types";
 import { REGLES_DEFAUT } from "./types";
@@ -60,6 +61,10 @@ interface Ctx {
   activerCle: (cle: string) => string | null;
   chargerDemo: (secteur: Secteur) => void;
   connecter: (userId: string, code: string) => Promise<string | null>;
+  /** Groupe : copie le référentiel fournisseurs de l'entreprise ouverte vers ses filiales (sans doublon) */
+  partagerFournisseurs: (cibles: string[]) => number;
+  /** Connexion depuis la page d'accueil : l'entreprise est retrouvée à partir de l'identifiant */
+  connecterDans: (profilId: string, userId: string, code: string) => Promise<string | null>;
   changerCode: (userId: string, code: string) => Promise<void>;
   deconnecter: () => void;
   ajouterDepense: (x: Omit<Depense, "id" | "auteurId" | "statut" | "validations" | "creeLe">) => void;
@@ -131,7 +136,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   definirDevise(d?.entreprise.devise); // tous les montants s'affichent dans la devise de l'entreprise
-  definirContexte(d?.entreprise.secteur ?? "BTP", !!d?.entreprise.margeMasquee); // permissions propres au secteur
+  definirContexte(d?.entreprise.secteur ?? "BTP", !!d?.entreprise.margeMasquee, d?.entreprise.adaptation); // permissions propres au secteur
   const moi = d?.utilisateurs.find((u) => u.id === moiId && u.actif) ?? null;
   // La console Yapithe peut prolonger (paiement) ou suspendre la licence
   const abo = d ? abonnementDeCle(d.entreprise.licence.cle) : undefined;
@@ -147,6 +152,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return { ...y, journal: sceller(y.journal, { id: uid("j"), le: new Date().toISOString(), par: moiId ?? "?", action, objet, detail }).slice(0, LIMITE_JOURNAL) };
       });
     const nomProjet = (x: Donnees, id: string) => x.projets.find((p) => p.id === id)?.nom ?? id;
+    // Ouvre une session dans n'importe quelle entreprise de l'appareil (page d'accueil : identifiant + code)
+    const connecterDans = async (profilId: string, userId: string, code: string) => {
+      const x0 = p.profils[profilId];
+      const u = x0?.utilisateurs.find((x) => x.id === userId && x.actif);
+      if (!x0 || !u) return "Utilisateur introuvable ou désactivé.";
+      const cle = `${x0.entreprise.id}:${u.id}`;
+      const bloque = minutesVerrou(cle);
+      if (bloque) return `Accès bloqué après plusieurs codes faux. Réessayez dans ${bloque} minute${bloque > 1 ? "s" : ""}.`;
+      const ok = u.codeHash ? await verifierCode(code, u.codeHash) : u.code === code;
+      const trace = (action: string, detail: string) => setP((q) => {
+        const y = q.profils[profilId];
+        return y ? { ...q, profils: { ...q.profils, [profilId]: { ...y, journal: sceller(y.journal, { id: uid("j"), le: new Date().toISOString(), par: u.id, action, objet: u.nom, detail }).slice(0, LIMITE_JOURNAL) } } } : q;
+      });
+      if (!ok) {
+        const reste = noterEchec(cle);
+        trace("Connexion refusée", "Code personnel incorrect");
+        return reste ? `Code incorrect. Encore ${reste} essai${reste > 1 ? "s" : ""} avant blocage temporaire.` : "Code incorrect. Accès bloqué pendant quelques minutes par sécurité.";
+      }
+      effacerEchecs(cle);
+      trace("Connexion", "Ouverture de session");
+      setP((q) => ({ ...q, actif: profilId }));
+      sessionStorage.setItem(CLE_SESSION, u.id); setMoiId(u.id);
+      return null;
+    };
 
     return {
       d, moi, enLigne, lectureSeule,
@@ -199,24 +228,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (ex && ex.entreprise.demoRev === DEMO_REV) setP((q) => ({ ...q, actif: ex.entreprise.id })); else ajouterProfil(donneesDemo(secteur));
         sessionStorage.removeItem(CLE_SESSION); setMoiId(null);
       },
-      async connecter(userId, code) {
-        const u = d?.utilisateurs.find((x) => x.id === userId && x.actif);
-        if (!d || !u) return "Utilisateur introuvable ou désactivé.";
-        const cle = `${d.entreprise.id}:${u.id}`;
-        const bloque = minutesVerrou(cle);
-        if (bloque) return `Accès bloqué après plusieurs codes faux. Réessayez dans ${bloque} minute${bloque > 1 ? "s" : ""}.`;
-        const ok = u.codeHash ? await verifierCode(code, u.codeHash) : u.code === code;
-        const trace = (action: string, detail: string) => setD((x) => x && { ...x, journal: sceller(x.journal, { id: uid("j"), le: new Date().toISOString(), par: u.id, action, objet: u.nom, detail }).slice(0, LIMITE_JOURNAL) });
-        if (!ok) {
-          const reste = noterEchec(cle);
-          trace("Connexion refusée", "Code personnel incorrect");
-          return reste ? `Code incorrect. Encore ${reste} essai${reste > 1 ? "s" : ""} avant blocage temporaire.` : "Code incorrect. Accès bloqué pendant quelques minutes par sécurité.";
-        }
-        effacerEchecs(cle);
-        trace("Connexion", "Ouverture de session");
-        sessionStorage.setItem(CLE_SESSION, u.id); setMoiId(u.id);
-        return null;
-      },
+      connecter(userId, code) { return d ? connecterDans(d.entreprise.id, userId, code) : Promise.resolve("Utilisateur introuvable ou désactivé."); },
+      connecterDans,
       async changerCode(userId, code) {
         const h = await hacherCode(code);
         ecrire("Code personnel réinitialisé", d?.utilisateurs.find((x) => x.id === userId)?.nom ?? userId, "Nouvelle empreinte enregistrée", (s2) => ({ ...s2, utilisateurs: s2.utilisateurs.map((x) => (x.id === userId ? { ...x, codeHash: h, code: undefined } : x)) }));
@@ -244,7 +257,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         ecrire(definitive ? "Dépense validée" : "Dépense pré-validée", nomProjet(d, dep.projetId), `${dep.libelle} – ${fcfa(dep.montant)}`, (s) => ({
           ...s, depenses: s.depenses.map((x) => (x.id === id ? { ...x, validations, statut: definitive ? "validee" : "en_attente" } : x)),
         }));
-        return definitive ? "Dépense validée." : depassePoste(d, dep) ? "Pré-validée : elle dépasse le budget du poste, la validation du DG est requise." : "Pré-validée : au-dessus du seuil, la validation du DG est requise.";
+        const regle = reglesPour(d, dep, "validationDG")[0];
+        return definitive ? "Dépense validée." : depassePoste(d, dep) ? "Pré-validée : elle dépasse le budget du poste, la validation du DG est requise." : dep.montant <= d.entreprise.seuilDoubleValidation && regle ? `Pré-validée : la règle « ${regle.nom} » exige la validation du DG.` : "Pré-validée : au-dessus du seuil, la validation du DG est requise.";
       },
       ajouterAvancement(x) {
         // Une parcelle porteuse d'un foyer actif est bloquée : aucun nouveau stade ni récolte jusqu'à la guérison
@@ -304,6 +318,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (d?.entreprise.id === id) { sessionStorage.removeItem(CLE_SESSION); setMoiId(null); }
       },
       modifier(action, objet, detail, f) { ecrire(action, objet, detail, f); },
+      partagerFournisseurs(cibles) {
+        if (!d || !moi) return 0;
+        const source = (d.fournisseurs ?? []).filter((f) => f.actif);
+        const cle = (n: string) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        let total = 0;
+        const ajouts: Record<string, number> = {};
+        for (const id of cibles) {
+          const y = p.profils[id];
+          if (!y || id === d.entreprise.id) continue;
+          const deja = new Set((y.fournisseurs ?? []).map((f) => cle(f.nom)));
+          ajouts[id] = source.filter((f) => !deja.has(cle(f.nom))).length;
+          total += ajouts[id];
+        }
+        setP((q) => ({ ...q, profils: Object.fromEntries(Object.entries(q.profils).map(([id, y]) => {
+          if (!ajouts[id]) return [id, y];
+          const deja = new Set((y.fournisseurs ?? []).map((f) => cle(f.nom)));
+          const copies = source.filter((f) => !deja.has(cle(f.nom))).map((f) => ({ ...f, id: uid("F"), notes: [] }));
+          const journal = sceller(y.journal, { id: uid("j"), le: new Date().toISOString(), par: "groupe", action: "Référentiel fournisseurs partagé", objet: d.entreprise.nom, detail: `${copies.length} fournisseur(s) reçus du groupe` }).slice(0, LIMITE_JOURNAL);
+          return [id, { ...y, fournisseurs: [...(y.fournisseurs ?? []), ...copies], journal }];
+        })) }));
+        ecrire("Référentiel fournisseurs partagé", "Groupe", `${total} fournisseur(s) copiés vers ${cibles.length} filiale(s)`, (x) => x);
+        return total;
+      },
       modifierAgri(action, objet, detail, f) {
         ecrire(action, objet, detail, (x) => f(x, x.agri ?? { ouvriers: [], pointages: [], contrats: [], articles: [], mouvements: [], cahier: [] }));
       },

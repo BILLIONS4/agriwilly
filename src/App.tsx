@@ -35,6 +35,7 @@ const Validations = lazy(() => import("@/pages/Admin").then((m) => ({ default: m
 const Alertes = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.Alertes })));
 const JournalAudit = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.JournalAudit })));
 const Parametres = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.Parametres })));
+const Adapter = lazy(() => import("@/pages/Adapter").then((m) => ({ default: m.Adapter })));
 const Registre = lazy(() => import("@/pages/Faits").then((m) => ({ default: m.Registre })));
 const Analyses = lazy(() => import("@/pages/Faits").then((m) => ({ default: m.Analyses })));
 
@@ -86,7 +87,7 @@ function Routes() {
   if (route.startsWith("/acces")) return <EspaceEntreprise secteur={route.endsWith("/btp") ? "BTP" : route.endsWith("/agriculture") ? "AGRI" : undefined} />;
   if (route.startsWith("/activation")) return <Activation secteurChoisi={route.endsWith("/btp") ? "BTP" : route.endsWith("/agriculture") ? "AGRI" : undefined} />;
   if (route === "/connexion") return <Connexion />;
-  if (!prive || !moi) return <GardePage cle={route}><Suspense fallback={<div className="min-h-screen bg-[#0e2a1f]" />}><Accueil /></Suspense></GardePage>;
+  if (!prive || !moi) return <GardePage cle={route}><Suspense fallback={<div className="min-h-screen bg-background" />}><Accueil /></Suspense></GardePage>;
 
   const r = moi.role;
   const agri = d!.entreprise.secteur === "AGRI";
@@ -120,6 +121,7 @@ function Routes() {
   else if (route === "/app/alertes" && peut.voirTableauDG(r)) page = <Alertes />;
   else if (route === "/app/journal" && peut.voirJournal(r)) page = <JournalAudit />;
   else if (route === "/app/parametres" && (r === "dg" || r === "controleur")) page = <Parametres />;
+  else if (route === "/app/adapter" && (r === "dg" || r === "controleur")) page = <Adapter />;
   else if (route !== accueilRole(r) && route !== "/app/projets") { setTimeout(() => aller(accueilRole(r))); return null; }
   else page = <Projets />;
   return <Shell route={route}><GardePage cle={route}><Suspense fallback={<Chargement />}>{page}</Suspense></GardePage></Shell>;

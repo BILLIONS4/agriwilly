@@ -6,6 +6,7 @@ import { fcfa, dateFr, kg, exigeDG, depassePoste } from "@/lib/calc";
 import { POSTES } from "@/lib/seed";
 import { peut } from "@/lib/perm";
 import { Dialog, Field, Vide, useToast } from "./ui";
+import { ResumeSurMesure } from "./surMesure";
 import type { Depense, Avancement, Statut } from "@/lib/types";
 
 export const STATUTS: Record<Statut, [string, string]> = {
@@ -60,7 +61,7 @@ export function TableDepenses({ depenses, actions = false, vide }: { depenses: D
             return (
               <tr key={x.id}>
                 <td className="w-20"><Photo src={x.photo} /></td>
-                <td><p className="font-semibold leading-snug">{x.libelle}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{POSTES[x.poste]} · {x.fournisseur || "—"} · {PAIEMENT[x.paiement]} · {dateFr(x.date)}{x.geo && <span className="ml-1 inline-flex items-center gap-1"><MapPin size={11} />{x.geo}</span>}</p></td>
+                <td><p className="font-semibold leading-snug">{x.libelle}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{POSTES[x.poste]} · {x.fournisseur || "—"} · {PAIEMENT[x.paiement]} · {dateFr(x.date)}{x.geo && <span className="ml-1 inline-flex items-center gap-1"><MapPin size={11} />{x.geo}</span>}</p><ResumeSurMesure d={d} fait="depense" extra={x.extra} /></td>
                 <td className="text-sm"><p className="font-medium leading-snug">{p?.nom}</p><p className="text-xs text-muted-foreground">{u?.nom}</p></td>
                 <td className="text-sm">{nom(x.auteurId)}</td>
                 <td>
@@ -102,7 +103,7 @@ export function TableAvancements({ avancements, actions = false, vide }: { avanc
             return (
               <tr key={a.id}>
                 <td className="w-20"><Photo src={a.photo} /></td>
-                <td><p className="font-semibold leading-snug">{u?.nom}</p><p className="text-xs text-muted-foreground">{p?.nom} · {dateFr(a.date)}</p></td>
+                <td><p className="font-semibold leading-snug">{u?.nom}</p><p className="text-xs text-muted-foreground">{p?.nom} · {dateFr(a.date)}</p><ResumeSurMesure d={d} fait="avancement" extra={a.extra} /></td>
                 <td className="text-sm"><p className="font-semibold tabular">{a.stade ? `${a.stade} – ` : ""}{a.pourcentage} %{precedent ? <span className="font-normal text-muted-foreground"> (avant : {precedent.pourcentage} %)</span> : null}</p>{(a.recolteKg || a.perteKg) ? <p className="text-xs text-muted-foreground">Récolte {kg(a.recolteKg ?? 0)} · pertes {kg(a.perteKg ?? 0)}</p> : null}<p className="mt-1 text-xs leading-5 text-muted-foreground">{a.note}</p></td>
                 <td className="text-sm">{d.utilisateurs.find((x) => x.id === a.auteurId)?.nom}</td>
                 <td><span className={`tag ${STATUTS[a.statut][1]}`}>{STATUTS[a.statut][0]}</span>{a.motifRejet && <p className="mt-1.5 max-w-[200px] text-[11px] leading-4 text-destructive">{a.motifRejet}</p>}</td>

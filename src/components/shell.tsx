@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useMouvement } from "./mouvement";
-import { Gauge, Landmark, Truck, Map as MapIcon, Calculator, LayoutDashboard, FolderKanban, Smartphone, CheckCheck, ScrollText, Settings, LogOut, Menu, X, WifiOff, Plus, ShieldAlert, Wallet, Ruler, Receipt, Wheat, ChevronDown, Bell, Printer, Clock3, BellRing, ArrowRight, ArrowLeft, KeyRound, Users, Package, NotebookPen, FileText, Bug, Send, ShoppingCart, History, Store, BarChart3, Presentation as IconePresenter , Keyboard } from "lucide-react";
+import { Gauge, Landmark, Truck, Map as MapIcon, Calculator, LayoutDashboard, FolderKanban, Smartphone, CheckCheck, ScrollText, Settings, LogOut, Menu, X, WifiOff, Plus, ShieldAlert, Wallet, Ruler, Receipt, Wheat, ChevronDown, Bell, Printer, Clock3, BellRing, ArrowRight, ArrowLeft, KeyRound, Users, Package, NotebookPen, FileText, Bug, Send, ShoppingCart, History, Store, BarChart3, Presentation as IconePresenter , Keyboard , SlidersHorizontal } from "lucide-react";
 import { Brand, Dialog, Pastille, useToast } from "./ui";
 import { BoutonInstaller } from "./pwa";
 import { useTheme } from "@/lib/theme";
@@ -130,6 +130,7 @@ export function Shell({ route, children }: { route: string; children: ReactNode 
       ...(peut.rapportJour(r) ? [{ to: "/app/rapport-", label: "Rapports à envoyer", icon: Send, sous: [{ to: "/app/rapport-jour", label: "Rapport du jour" }, { to: "/app/rapport-semaine", label: "Rapport de la semaine" }] }] : []),
       ...(peut.voirJournal(r) ? [{ to: "/app/journal", label: "Journal d'audit", icon: ScrollText }] : []),
       ...(r === "dg" || r === "controleur" ? [{ to: "/app/parametres", label: "Paramètres et accès", icon: Settings }] : []),
+      ...(r === "dg" || r === "controleur" ? [{ to: "/app/adapter", label: "Adapter à mon entreprise", icon: SlidersHorizontal }] : []),
     ] },
   ];
   clavier.current = { liens: groupes.flatMap((g) => g.liens.map((l) => l.sous?.[0]?.to ?? l.to)).slice(0, 9), presenter: peutPresenter(r), saisir: peut.saisir(r) && !lectureSeule };

@@ -1,4 +1,5 @@
 import type { Role, Utilisateur, Projet, Secteur } from "./types";
+import { moduleActif, type Adaptation, type Droit, type IdModule } from "./adaptation";
 
 // Libellés des rôles : identiques en BTP, adaptés au vocabulaire agricole en Agriculture
 const ROLES_BTP: Record<Role, string> = {
@@ -49,8 +50,12 @@ export const missions = (s: Secteur) => (s === "AGRI" ? MISSIONS_AGRI : MISSIONS
 export const rolesDuSecteur = (s: Secteur): Role[] => (s === "AGRI" ? ["dg", "controleur", "comptable", "chef_exploitation", "chef_terrain", "magasinier", "conseiller", "auditeur"] : ["dg", "controleur", "comptable", "chef_exploitation", "chef_terrain", "magasinier", "auditeur"]);
 
 // Contexte du profil connecté (secteur, réglages de confidentialité), fixé par le store
-let ctx: { secteur: Secteur; margeMasquee: boolean } = { secteur: "BTP", margeMasquee: false };
-export const definirContexte = (secteur: Secteur, margeMasquee = false) => { ctx = { secteur, margeMasquee }; };
+let ctx: { secteur: Secteur; margeMasquee: boolean; adaptation?: Adaptation } = { secteur: "BTP", margeMasquee: false };
+export const definirContexte = (secteur: Secteur, margeMasquee = false, adaptation?: Adaptation) => { ctx = { secteur, margeMasquee, adaptation }; };
+/** Module activé par l'entreprise (tout module est actif tant qu'il n'a pas été retiré) */
+const mod = (id: IdModule) => moduleActif(ctx.adaptation, id);
+/** Droit réglé par rôle dans « Adapter à mon entreprise » ; le DG garde toujours tous ses droits */
+const droit = (r: Role, id: Droit, defaut: boolean) => (r === "dg" ? defaut : ctx.adaptation?.droits?.[r]?.[id] ?? defaut);
 const agri = () => ctx.secteur === "AGRI";
 const parmi = (r: Role, ...l: Role[]) => l.includes(r);
 
@@ -60,36 +65,36 @@ export const ROLES = new Proxy({} as Record<Role, string>, { get: (_, r: string)
 
 export const peut = {
   /** Marge, tableau de direction, alertes financières */
-  voirMarge: (r: Role) => parmi(r, "dg", "controleur", "auditeur") || (r === "chef_exploitation" && !ctx.margeMasquee),
+  voirMarge: (r: Role) => droit(r, "voirMarge", parmi(r, "dg", "controleur", "auditeur") || (r === "chef_exploitation" && !ctx.margeMasquee)),
   voirTableauDG: (r: Role) => peut.voirMarge(r),
   /** Saisie terrain : l'exploitant agricole ne saisit rien */
   saisir: (r: Role) => parmi(r, "chef_terrain", "controleur", "chef_exploitation", "comptable") || (r === "dg" && !agri()),
-  valider: (r: Role) => parmi(r, "controleur", "dg", "chef_exploitation"),
+  valider: (r: Role) => droit(r, "valider", parmi(r, "controleur", "dg", "chef_exploitation")),
   gererProjets: (r: Role) => parmi(r, "controleur", "dg"),
   gererUtilisateurs: (r: Role) => r === "dg",
-  voirJournal: (r: Role) => parmi(r, "dg", "controleur", "auditeur", "comptable"),
+  voirJournal: (r: Role) => droit(r, "voirJournal", parmi(r, "dg", "controleur", "auditeur", "comptable")),
   facturer: (r: Role) => parmi(r, "controleur", "dg", "comptable"),
   /** Faits financiers (dépenses, ventes) et faits techniques (avancement, récoltes) */
-  voirFinances: (r: Role) => parmi(r, "dg", "controleur", "auditeur", "comptable", "chef_exploitation", "chef_terrain"),
-  voirVentes: (r: Role) => parmi(r, "dg", "controleur", "auditeur", "comptable"),
+  voirFinances: (r: Role) => droit(r, "voirFinances", parmi(r, "dg", "controleur", "auditeur", "comptable", "chef_exploitation", "chef_terrain")),
+  voirVentes: (r: Role) => droit(r, "voirVentes", parmi(r, "dg", "controleur", "auditeur", "comptable")),
   voirTechnique: (r: Role) => !parmi(r, "comptable", "magasinier"),
   voirAnalyses: (r: Role) => parmi(r, "dg", "controleur", "auditeur", "comptable", "chef_exploitation"),
   // Modules agricoles
-  mainOeuvre: (r: Role) => parmi(r, "chef_terrain", "chef_exploitation", "controleur", "comptable", "dg", "auditeur"),
-  pointer: (r: Role) => parmi(r, "chef_terrain", "chef_exploitation"),
-  validerTravail: (r: Role) => parmi(r, "chef_exploitation", "controleur"),
+  mainOeuvre: (r: Role) => mod("mainOeuvre") && parmi(r, "chef_terrain", "chef_exploitation", "controleur", "comptable", "dg", "auditeur"),
+  pointer: (r: Role) => mod("mainOeuvre") && parmi(r, "chef_terrain", "chef_exploitation"),
+  validerTravail: (r: Role) => mod("mainOeuvre") && parmi(r, "chef_exploitation", "controleur"),
   payer: (r: Role) => parmi(r, "comptable", "controleur"),
-  magasin: (r: Role) => parmi(r, "magasinier", "chef_exploitation", "controleur", "dg", "auditeur") || (!agri() && r === "chef_terrain"),
-  mouvementStock: (r: Role) => parmi(r, "magasinier", "chef_exploitation"),
-  cahier: (r: Role) => !parmi(r, "comptable", "magasinier"),
-  ecrireCahier: (r: Role) => parmi(r, "chef_terrain", "chef_exploitation", "conseiller", "controleur"),
-  rapports: (r: Role) => parmi(r, "dg", "controleur", "comptable", "auditeur"),
+  magasin: (r: Role) => mod("magasin") && (parmi(r, "magasinier", "chef_exploitation", "controleur", "dg", "auditeur") || (!agri() && r === "chef_terrain")),
+  mouvementStock: (r: Role) => mod("magasin") && parmi(r, "magasinier", "chef_exploitation"),
+  cahier: (r: Role) => mod("cahier") && !parmi(r, "comptable", "magasinier"),
+  ecrireCahier: (r: Role) => mod("cahier") && parmi(r, "chef_terrain", "chef_exploitation", "conseiller", "controleur"),
+  rapports: (r: Role) => mod("rapports") && parmi(r, "dg", "controleur", "comptable", "auditeur"),
   masquerMarge: (r: Role) => r === "dg",
   /** Rapport du jour envoyé par WhatsApp ou e-mail */
-  rapportJour: (r: Role) => parmi(r, "dg", "controleur", "chef_exploitation"),
+  rapportJour: (r: Role) => mod("rapportJour") && parmi(r, "dg", "controleur", "chef_exploitation"),
   // Achats et fournisseurs (cycle en 7 étapes, séparation des tâches)
-  achats: (r: Role) => r !== "conseiller",
-  demanderAchat: (r: Role) => parmi(r, "chef_terrain", "chef_exploitation", "magasinier", "controleur") || (r === "dg" && !agri()),
+  achats: (r: Role) => mod("achats") && r !== "conseiller",
+  demanderAchat: (r: Role) => mod("achats") && (parmi(r, "chef_terrain", "chef_exploitation", "magasinier", "controleur") || (r === "dg" && !agri())),
   validerAchat: (r: Role) => parmi(r, "dg", "controleur", "chef_exploitation"),
   commander: (r: Role) => parmi(r, "comptable", "controleur", "dg"),
   receptionner: (r: Role) => parmi(r, "magasinier", "chef_terrain", "chef_exploitation"),
@@ -99,25 +104,25 @@ export const peut = {
   noterFournisseur: (r: Role) => parmi(r, "chef_terrain", "chef_exploitation", "magasinier", "controleur"),
   historique: (r: Role) => r !== "conseiller" && r !== "magasinier",
   // Cahier des charges Agriculture : foncier, équipes, analytique, centre de pilotage
-  voirFoncier: (_r: Role) => agri(),
-  gererFoncier: (r: Role) => agri() && parmi(r, "dg", "controleur", "chef_exploitation"),
+  voirFoncier: (_r: Role) => agri() && mod("foncier"),
+  gererFoncier: (r: Role) => agri() && mod("foncier") && parmi(r, "dg", "controleur", "chef_exploitation"),
   gererEquipes: (r: Role) => agri() && parmi(r, "dg", "controleur", "chef_exploitation"),
-  analytique: (r: Role) => agri() && parmi(r, "dg", "controleur", "comptable", "chef_exploitation", "auditeur"),
-  gererChargesIndirectes: (r: Role) => agri() && parmi(r, "dg", "controleur", "comptable"),
-  centrePilotage: (r: Role) => agri() && peut.voirTableauDG(r),
+  analytique: (r: Role) => agri() && mod("analytique") && parmi(r, "dg", "controleur", "comptable", "chef_exploitation", "auditeur"),
+  gererChargesIndirectes: (r: Role) => agri() && mod("analytique") && parmi(r, "dg", "controleur", "comptable"),
+  centrePilotage: (r: Role) => agri() && mod("pilotage") && peut.voirTableauDG(r),
   // Contrôle terrain : avances, accidents du travail, intrants confirmés sur la parcelle, trésorerie du jour
-  verserAvance: (r: Role) => agri() && parmi(r, "comptable", "controleur"),
+  verserAvance: (r: Role) => agri() && mod("mainOeuvre") && parmi(r, "comptable", "controleur"),
   declarerAccident: (r: Role) => agri() && parmi(r, "chef_terrain", "chef_exploitation", "dg"),
   gererAccident: (r: Role) => agri() && parmi(r, "dg", "chef_exploitation"),
   declarerCnps: (r: Role) => agri() && parmi(r, "dg", "controleur", "comptable"),
   confirmerIntrant: (r: Role) => agri() && parmi(r, "chef_terrain", "chef_exploitation"),
-  tresorerie: (r: Role) => agri() && (peut.voirMarge(r) || r === "comptable"),
-  soldeTresorerie: (r: Role) => agri() && parmi(r, "dg", "comptable"),
+  tresorerie: (r: Role) => agri() && mod("tresorerie") && (peut.voirMarge(r) || r === "comptable"),
+  soldeTresorerie: (r: Role) => agri() && mod("tresorerie") && parmi(r, "dg", "comptable"),
   // Ventes et distribution, inventaire physique
-  distribution: (r: Role) => agri() && parmi(r, "dg", "controleur", "comptable", "chef_exploitation", "magasinier", "auditeur"),
-  creerLivraison: (r: Role) => agri() && parmi(r, "dg", "chef_exploitation", "comptable"),
-  chargerLivraison: (r: Role) => agri() && parmi(r, "magasinier", "chef_exploitation"),
-  confirmerLivraison: (r: Role) => agri() && parmi(r, "dg", "comptable", "chef_exploitation", "controleur"),
+  distribution: (r: Role) => agri() && mod("distribution") && parmi(r, "dg", "controleur", "comptable", "chef_exploitation", "magasinier", "auditeur"),
+  creerLivraison: (r: Role) => agri() && mod("distribution") && parmi(r, "dg", "chef_exploitation", "comptable"),
+  chargerLivraison: (r: Role) => agri() && mod("distribution") && parmi(r, "magasinier", "chef_exploitation"),
+  confirmerLivraison: (r: Role) => agri() && mod("distribution") && parmi(r, "dg", "comptable", "chef_exploitation", "controleur"),
   voirCA: (r: Role) => agri() && (peut.voirMarge(r) || r === "comptable"),
   validerInventaire: (r: Role) => agri() && parmi(r, "dg", "controleur", "chef_exploitation"),
 };
